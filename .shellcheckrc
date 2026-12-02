@@ -1,4 +1,4 @@
-# shellcheck config for the .claude hook fabric.
+# shellcheck config for the shell scripts and tests of this repository.
 # Disable codes that fire only on intentional patterns in these scripts:
 #   SC1083 — literal { } in git revspecs like @{push}/@{upstream}
 #   SC1091 — cannot follow sourced lib path under `-x` (directive supplies it)

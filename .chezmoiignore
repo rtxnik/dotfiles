@@ -1,9 +1,8 @@
 # .chezmoiignore -- paths chezmoi must NEVER copy from source to target.
 #
-# Format: gitignore-style globs.  Each entry references the chezmoi source path
-# (which mirrors the target home-directory path with a `dot_` prefix on hidden
-# entries).  Comments document the invariant being preserved and link the
-# binding contract.
+# Format: gitignore-style globs. Each entry matches a target path, relative to
+# $HOME and without the source's prefixes: `.config/bws`, not `dot_config/bws`.
+# Comments document the invariant each entry preserves.
 
 # --------------------------------------------------------------------------
 # BWS state cache (ADR-sec-05 §M2 backup-exclusion invariant)
@@ -15,25 +14,38 @@
 #     After a token rotation (ADR-sec-05 §M3), the old cache is unusable
 #     under the new derived key -- restoring it from backup yields garbage.
 #   - State rehydrates lazily from server on first call after restore (§M5).
-#
-# Binding contract: vault-ai/docs/adr/adr-sec-05-bws-replaces-1password.md §M2.
-dot_config/bws/state
+.config/bws/state
 
 # --------------------------------------------------------------------------
-# Repo tooling (workflow fabric consumer install)
+# Repo tooling
 # --------------------------------------------------------------------------
-# These paths are repo-development tooling only (CI scripts, integration
-# checks, agent conventions, fabric config/lock) and must never be copied
-# into $HOME by chezmoi.
+# These paths are repo-development tooling only (CI scripts and their tests)
+# and must never be copied into $HOME by chezmoi.
 scripts/ci
 scripts/lib
 scripts/tests
-scripts/check-integration-*.sh
-scripts/integration-check.sh
-scripts/gen-hooks-readme.sh
-scripts/setup-branch-protection.sh
-repos
-Makefile.factory
-CLAUDE.md
-factory.json
-factory.lock
+
+{{- if eq .host "devpod" }}
+
+# --------------------------------------------------------------------------
+# DevPod containers: dotfiles only
+# --------------------------------------------------------------------------
+# A container gets no copy of the repository's own files and no profile of
+# another project: whatever searches its home folder must not find them. It keeps the shared scripts and its own profile,
+# because shared/post-create.sh runs
+# ~/.config/workspaces/profiles/$WORKSPACE_PROFILE/post-create-$WORKSPACE_PROFILE.sh
+# right after its `chezmoi update --apply`. Other hosts, the Mac among them,
+# still get everything. These patterns match target paths in $HOME.
+# .chezmoiscripts/run_onchange_after_devpod-remove-repo-copies.sh.tmpl removes
+# the copies that earlier applies left in a container, and the old claude.ai
+# cloud bootstrap.
+README.md
+setup
+docs
+scripts
+tests
+.config/workspaces/profiles/*
+{{-   with env "WORKSPACE_PROFILE" }}
+!.config/workspaces/profiles/{{ . }}
+{{-   end }}
+{{- end }}

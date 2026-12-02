@@ -21,11 +21,3 @@ sync_method: "git-cli"
 vault_path: "{{ .vault_path }}"
 snippets_enabled: false
 vault_ai_token_source: "age-decrypt-at-bootstrap"
-
-# FOLDED TODO (Phase 6 D-20 + 06-CONTEXT §Folded Todos):
-# Symlink ~/projects/CLAUDE.md -> workspace-meta/CLAUDE.md so the root
-# CLAUDE.md survives container rebuild. Implementation lives at:
-#   dotfiles/run_onchange_after_symlink_claude_md.sh.tmpl
-# Hook runs on every `chezmoi apply` AND on content change of the script
-# body. See the hook file for the idempotent `ln -sfn` invocation.
-claude_md_symlink: "{{ .chezmoi.homeDir }}/projects/CLAUDE.md -> {{ .chezmoi.homeDir }}/projects/workspace-meta/CLAUDE.md"

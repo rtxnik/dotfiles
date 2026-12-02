@@ -32,12 +32,12 @@ paths = [
   # Test-fixture corpus for Phase 12. Contains documented-fake AWS-docs example
   # values + age README example keys; non-functional.
   '''tests/fixtures/secrets/''',
-  # Vendored workflow-fabric scanner-test fixtures (factory install, v1.0.1).
-  # Contain documented-fake tokens used to test the hooks' own secret detection;
-  # path allowlist mirrors the upstream workflow-factory repo's own .gitleaks.toml
-  # (directory/history scans only -- the vendored hooks already self-exempt these
-  # paths for stdin scans, where gitleaks reports no File field).
+  # Scanner-test fixtures of the removed workflow fabric. The files are gone from
+  # the tree but stay in git history, where they hold documented-fake tokens that
+  # tested the old hooks' secret detection; a full-history scan
+  # (tests/test_history_scan.sh) still reads them.
   '''\.claude/hooks/tests/''',
+  # Tests of the CI scripts, the workflow-security validator's fixtures among them.
   '''scripts/ci/tests/''',
 ]
 regexes = [

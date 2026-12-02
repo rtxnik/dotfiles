@@ -51,7 +51,7 @@ leaves it alone and warns rather than capturing the path.
 On first boot, a workspace folder holding neither `pyproject.toml` nor `.git`
 receives a skeleton: `pyproject.toml` with the verified dependency set, a
 `Makefile` whose targets rebuild every derived artifact, `.gitignore`,
-`CLAUDE.md` with the project rules, a `README.md`, and the directory layout.
+a `README.md`, and the directory layout.
 
 A folder that already holds a project is never touched. To apply the skeleton by
 hand afterwards:
