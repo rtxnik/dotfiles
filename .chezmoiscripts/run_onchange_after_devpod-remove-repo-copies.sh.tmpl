@@ -1,0 +1,21 @@
+{{- if eq .host "devpod" -}}
+#!/bin/bash
+# DevPod containers only: on every other host this template renders empty, and
+# chezmoi runs no empty script.
+#
+# .chezmoiignore keeps the repository's own files, the claude.ai cloud
+# bootstrap and the profiles of other projects out of a container. This
+# removes the copies that applies before that left in its home folder. It is a
+# script because chezmoi never removes an ignored target, not even one listed
+# in .chezmoiremove. The container's own profile ($WORKSPACE_PROFILE) stays:
+# shared/post-create.sh runs its post-create script from there.
+set -euo pipefail
+
+cd {{ .chezmoi.destDir | quote }}
+for path in README.md setup docs scripts tests .config/workspaces/cloud .config/workspaces/profiles/*; do
+    [ -e "$path" ] || [ -L "$path" ] || continue
+    [ "$path" = ".config/workspaces/profiles/${WORKSPACE_PROFILE:-}" ] && continue
+    rm -rf -- "$path"
+    echo "removed ~/$path"
+done
+{{ end -}}

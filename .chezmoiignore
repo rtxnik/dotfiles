@@ -27,3 +27,29 @@ dot_config/bws/state
 scripts/ci
 scripts/lib
 scripts/tests
+
+{{- if eq .host "devpod" }}
+
+# --------------------------------------------------------------------------
+# DevPod containers: dotfiles only
+# --------------------------------------------------------------------------
+# A container gets no copy of the repository's own files, no claude.ai cloud
+# bootstrap and no profile of another project: whatever searches its home
+# folder must not find them. It keeps the shared scripts and its own profile,
+# because shared/post-create.sh runs
+# ~/.config/workspaces/profiles/$WORKSPACE_PROFILE/post-create-$WORKSPACE_PROFILE.sh
+# right after its `chezmoi update --apply`. Other hosts, the Mac among them,
+# still get everything. These patterns match target paths in $HOME.
+# .chezmoiscripts/run_onchange_after_devpod-remove-repo-copies.sh.tmpl removes
+# the copies that earlier applies left in a container.
+README.md
+setup
+docs
+scripts
+tests
+.config/workspaces/cloud
+.config/workspaces/profiles/*
+{{-   with env "WORKSPACE_PROFILE" }}
+!.config/workspaces/profiles/{{ . }}
+{{-   end }}
+{{- end }}
