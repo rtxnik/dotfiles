@@ -3,18 +3,24 @@
 # DevPod containers only: on every other host this template renders empty, and
 # chezmoi runs no empty script.
 #
-# .chezmoiignore keeps the repository's own files, the claude.ai cloud
-# bootstrap and the profiles of other projects out of a container. This
-# removes the copies that applies before that left in its home folder. It is a
+# .chezmoiignore keeps the repository's own files and the profiles of other
+# projects out of a container. This removes the copies that applies before
+# that left in its home folder, and the old claude.ai cloud bootstrap. It is a
 # script because chezmoi never removes an ignored target, not even one listed
 # in .chezmoiremove. The container's own profile ($WORKSPACE_PROFILE) stays:
-# shared/post-create.sh runs its post-create script from there.
+# shared/post-create.sh runs its post-create script from there. So does a
+# profile this repository does not have, one made in the container.
 set -euo pipefail
 
+profiles={{ joinPath .chezmoi.sourceDir "dot_config/workspaces/profiles" | quote }}
 cd {{ .chezmoi.destDir | quote }}
 for path in README.md setup docs scripts tests .config/workspaces/cloud .config/workspaces/profiles/*; do
     [ -e "$path" ] || [ -L "$path" ] || continue
-    [ "$path" = ".config/workspaces/profiles/${WORKSPACE_PROFILE:-}" ] && continue
+    case "$path" in
+        .config/workspaces/profiles/*)
+            [ "$path" = ".config/workspaces/profiles/${WORKSPACE_PROFILE:-}" ] && continue
+            [ -d "$profiles/${path##*/}" ] || continue ;;
+    esac
     rm -rf -- "$path"
     echo "removed ~/$path"
 done

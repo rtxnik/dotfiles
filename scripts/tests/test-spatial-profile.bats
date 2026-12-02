@@ -119,7 +119,6 @@ setup_spatial_fixture() {
   printf '[project]\nname = "seeded"\n' > "$SEEDSRC/pyproject.toml"
   printf 'help:\n\t@echo ok\n' > "$SEEDSRC/Makefile"
   printf '.venv/\n' > "$SEEDSRC/.gitignore"
-  printf '# CLAUDE.md — conversion study\n' > "$SEEDSRC/CLAUDE.md"
   printf '# Conversion study\n' > "$SEEDSRC/README.md"
 }
 
@@ -601,26 +600,6 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"scripts/export_csv.py"* ]]
   rm -rf "$WORK"
-}
-
-@test "spatial_seed_claude_md_states_the_load_bearing_rules" {
-  for phrase in "geometry.json" "39 dpi" "y_svg = -Y_mm" "cv2.putText" "model_core.json"; do
-    run grep -F "$phrase" "$SEED/CLAUDE.md"
-    [ "$status" -eq 0 ]
-  done
-}
-
-# The rules file documents `make all`. If its comment and the Makefile's own
-# dependency list disagree, a reader trusting the rules file expects the wrong
-# set of artifacts to be rebuilt — which is how this drifted in the first place.
-@test "spatial_seed_claude_md_rebuild_line_matches_make_all" {
-  deps="$(grep -E '^all:' "$SEED/Makefile" | sed 's/^all:[[:space:]]*//; s/#.*//')"
-  [ -n "$deps" ]
-  line="$(grep -F 'make all' "$SEED/CLAUDE.md")"
-  [ -n "$line" ]
-  for d in $deps; do
-    [[ "$line" == *"$d"* ]] || { echo "make all depends on $d, not named in CLAUDE.md: $line"; return 1; }
-  done
 }
 
 @test "spatial_readme_documents_the_load_bearing_decisions" {

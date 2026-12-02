@@ -3,10 +3,10 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 # build-essential is load-bearing: `make test` is `CGO_ENABLED=1 go test -race`,
 # and the race detector needs a C toolchain.
 #
-# python3 and python3-yaml are load-bearing for the development fabric's own
-# gates, not for the product: the large-file guard's test suite shells out to
-# python3, and the serena integration check parses .serena/project.yml with
-# PyYAML. The ubuntu-24.04 base image carries neither.
+# python3 and python3-yaml came in for the gates of the old development fabric,
+# not for the product; the fabric is gone (2026-12-02), and they stay so that
+# nothing that uses them since breaks. The ubuntu-24.04 base image carries
+# neither.
 #
 # The mise install here mirrors every other profile in the fleet and is a
 # convenience only: the mise the container actually uses is installed for the

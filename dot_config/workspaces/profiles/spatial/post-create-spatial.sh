@@ -70,7 +70,7 @@ seed_project() {
     # A copy that died after placing pyproject.toml would make every later boot
     # skip the seed as "already a project" and leave the skeleton permanently
     # half-built. Completeness is therefore verified, not assumed.
-    for f in pyproject.toml Makefile CLAUDE.md README.md .gitignore; do
+    for f in pyproject.toml Makefile README.md .gitignore; do
         [ -e "$PROJECT_ROOT/$f" ] || missing="$missing $f"
     done
     if [ -n "$missing" ]; then

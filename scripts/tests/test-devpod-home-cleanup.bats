@@ -1,8 +1,9 @@
 #!/usr/bin/env bats
 # DevPod containers get dotfiles only. On host devpod, .chezmoiignore keeps the
-# repository's own files, the claude.ai cloud bootstrap and the profiles of
-# other projects out of the home folder, and the cleanup script removes the
-# copies that earlier applies left there; the container's own profile stays.
+# repository's own files and the profiles of other projects out of the home
+# folder, and the cleanup script removes the copies that earlier applies left
+# there, with the old claude.ai cloud bootstrap; the container's own profile
+# stays, and so does a profile made in the container.
 # On every other host nothing changes: the script renders empty and the
 # ignore rules do not apply. Needs chezmoi; skipped without it.
 
@@ -32,7 +33,7 @@ seed_home() {
     "$H/.config/workspaces/shared"
   touch "$H/README.md" "$H/setup" "$H/.zshrc" "$H/.config/workspaces/README.md" \
     "$H/.config/workspaces/shared/post-create.sh"
-  for p in default rwctl spatial; do
+  for p in default rwctl spatial mine; do
     mkdir -p "$H/.config/workspaces/profiles/$p"
     touch "$H/.config/workspaces/profiles/$p/Dockerfile"
   done
@@ -48,7 +49,7 @@ seed_home() {
   done
 }
 
-@test "on DevPod the cleanup script removes the copies and keeps the own profile" {
+@test "on DevPod the cleanup script removes the copies and keeps the own profile and one made here" {
   seed_home
   cz devpod execute-template < "$SCRIPT" > "${BATS_TEST_TMPDIR}/cleanup.sh" 2>/dev/null
   export WORKSPACE_PROFILE=default
@@ -62,7 +63,7 @@ seed_home() {
     fi
   done
   for kept in .zshrc .config/workspaces/README.md .config/workspaces/shared/post-create.sh \
-    .config/workspaces/profiles/default/Dockerfile; do
+    .config/workspaces/profiles/default/Dockerfile .config/workspaces/profiles/mine/Dockerfile; do
     if [ ! -e "$H/$kept" ]; then
       echo "removed: ~/$kept"
       return 1
@@ -70,20 +71,20 @@ seed_home() {
   done
 }
 
-@test "without WORKSPACE_PROFILE the cleanup script keeps no profile" {
+@test "without WORKSPACE_PROFILE the cleanup script keeps only a profile made here" {
   seed_home
   cz devpod execute-template < "$SCRIPT" > "${BATS_TEST_TMPDIR}/cleanup.sh" 2>/dev/null
   unset WORKSPACE_PROFILE
   run bash "${BATS_TEST_TMPDIR}/cleanup.sh"
   [ "$status" -eq 0 ]
-  [ -z "$(ls -A "$H/.config/workspaces/profiles")" ]
+  [ "$(ls -A "$H/.config/workspaces/profiles")" = mine ]
 }
 
 @test "on DevPod chezmoi ignores the repository files and other projects' profiles" {
   export WORKSPACE_PROFILE=spatial
   run cz devpod ignored
   [ "$status" -eq 0 ]
-  for path in README.md setup docs scripts tests .config/workspaces/cloud \
+  for path in README.md setup docs scripts tests \
     .config/workspaces/profiles/rwctl .config/workspaces/profiles/default; do
     if ! grep -qxF "$path" <<<"$output"; then
       echo "not ignored: $path"

@@ -18,5 +18,4 @@ model/geometry.json   <- the only file edited by hand
         pytest: model invariants
 ```
 
-`make help` lists every target. The rules that bind the work are in
-`CLAUDE.md`.
+`make help` lists every target.
