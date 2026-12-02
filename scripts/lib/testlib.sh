@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# testlib.sh — shared shell-test harness for workspace-meta (U3 / F7).
-# Sourced by .claude/hooks/tests/test-*.sh and scripts/ci/tests/test-*.sh.
+# testlib.sh — shared shell-test harness (U3 / F7).
+# Sourced by scripts/ci/tests/test-*.sh.
 #
 # Design contract (why this is safe to drop into 30+ existing files):
 #  - Counters `pass`/`fail` live in the CALLER's scope (exactly the legacy idiom), so a
@@ -9,8 +9,6 @@
 #  - NO global EXIT trap is installed — callers keep their own `trap 'rm -rf "$d"' EXIT`.
 #  - Every function is `set -e`-safe (no bare command whose nonzero status aborts an
 #    `set -euo pipefail` caller); fail()/skip()/assert_* always `return 0`.
-#  - This file does NOT source hooklib.sh and defines no hooklib names, so a test that
-#    sources BOTH (to exercise hooklib in-process) is unaffected.
 
 # --- lifecycle / counters -----------------------------------------------------
 t_init() { pass=0; fail=0; }

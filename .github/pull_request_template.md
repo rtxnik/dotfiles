@@ -33,10 +33,3 @@
 
 **Risk level:** low | medium | high
 **Rollback:** `git revert <sha>` | describe manual steps
-
-## Workflow Discipline
-<!-- Auto-filled by agent from .planning/LEDGER.tsv. Delete if no LEDGER exists. -->
-
-| Kept | Discarded | Gate |
-|------|-----------|------|
-|      |           |      |

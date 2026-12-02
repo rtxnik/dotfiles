@@ -1,3 +1,0 @@
-timestamp	files	outcome	gate_result	notes
-2026-01-01T00:00:00Z	src/converter.py,src/pdf.py	kept	tests 12/12 pass; lint clean	extract shared helper for duplicated converter logic
-2026-01-01T00:10:00Z	vite.config.js	discarded	bundle size unchanged	vendor manualChunks split: no win, added config noise
