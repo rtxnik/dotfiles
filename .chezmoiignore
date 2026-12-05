@@ -25,6 +25,14 @@ scripts/ci
 scripts/lib
 scripts/tests
 
+# --------------------------------------------------------------------------
+# Repository harness (ai-agents-infra template, .copier-answers.yml)
+# --------------------------------------------------------------------------
+# Instructions and docs for the agents that work on this repository. In a
+# home folder, an AGENTS.md would read as instructions for whatever runs there.
+AGENTS.md
+docs/agents
+
 {{- if eq .host "devpod" }}
 
 # --------------------------------------------------------------------------
