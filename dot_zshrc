@@ -137,6 +137,12 @@ alias vf='v $(fp)'
 # macOS
 [[ "$OSTYPE" == darwin* ]] && alias brewup="brew update && brew upgrade && brew cleanup"
 
+# The agents' secrets on their OpenBao server: vault list, vault put NAME, vault delete NAME.
+# `vault` is a Host in ~/.ssh/config that holds the server's address, kept out of this public repo.
+if [[ "$OSTYPE" == darwin* ]]; then
+    vault() { ssh -t vault agents-vault-admin "$@"; }
+fi
+
 # -----------------------------------------------------------------------------
 # Completion
 # -----------------------------------------------------------------------------
