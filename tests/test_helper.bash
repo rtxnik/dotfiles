@@ -3,7 +3,7 @@
 #
 # Provides:
 #   make_sandbox_repo                                  — mktemp + git-init isolated repo
-#   write_fake_aws_key <path>                          — copy fake AWS-key fixture
+#   write_fake_aws_key <path>                          — write a random fake AWS key pair
 #   write_fake_age_key <path>                          — copy fake age-key fixture
 #   fake_repo_history_with_secret <repo> <fname> <fn>  — drop secret + commit (will be blocked)
 #
@@ -25,14 +25,19 @@ make_sandbox_repo() {
         fi
         if [ -f "$REPO_ROOT/.pre-commit-config.yaml" ]; then
             cp "$REPO_ROOT/.pre-commit-config.yaml" "$sandbox/"
-            pre-commit install --install-hooks >/dev/null 2>&1 || true
+            prek install --hook-type pre-commit --hook-type commit-msg >/dev/null 2>&1 || true
         fi
     )
     echo "$sandbox"
 }
 
+# A random key ID and secret, made at run time: the secret scan (betterleaks) flags an access key
+# ID only next to its secret, and a key-shaped pair kept in this public repository would trip
+# GitHub's own secret scanning.
 write_fake_aws_key() {
-    cp "$FIXTURES_DIR/secrets/fake-aws-key.txt" "$1"
+    printf '[default]\naws_access_key_id = AKIA%s\naws_secret_access_key = %s\n' \
+        "$(LC_ALL=C tr -dc 'A-Z2-7' </dev/urandom | head -c 16)" \
+        "$(LC_ALL=C tr -dc 'A-Za-z0-9/+' </dev/urandom | head -c 40)" > "$1"
 }
 
 write_fake_age_key() {

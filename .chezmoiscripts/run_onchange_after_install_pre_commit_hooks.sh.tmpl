@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Source: CONTEXT.md D-03.
 #
-# chezmoi run_onchange hook -- keeps the pre-commit hook installed across
-# fresh `chezmoi apply` on every authorized host (DevPod, MacBook, iPhone).
+# chezmoi run_onchange hook -- keeps the gate hooks (pre-commit and commit-msg,
+# run by prek: .pre-commit-config.yaml comes from the ai-agents-infra template
+# and uses prek's builtin hooks) installed across fresh `chezmoi apply` on every
+# authorized host (DevPod, MacBook, iPhone).
 #
 # Best-effort: exits 0 (with stderr WARN) on hosts where the dotfiles repo
-# isn't cloned (iOS) or pre-commit isn't on PATH (operator hasn't run setup).
-# Idempotent: `pre-commit install` is documented safe to re-run.
+# isn't cloned (iOS) or prek isn't on PATH.
+# Idempotent: `prek install` is safe to re-run.
 
 set -euo pipefail
 
@@ -16,15 +18,15 @@ set -euo pipefail
 REPO="${DOTFILES_REPO:-{{ .chezmoi.homeDir }}/projects/dotfiles}"
 
 if [ ! -d "$REPO/.git" ]; then
-  printf 'WARN: %s not a git repo; skipping pre-commit install\n' "$REPO" >&2
+  printf 'WARN: %s not a git repo; skipping prek install\n' "$REPO" >&2
   exit 0
 fi
 
-if ! command -v pre-commit >/dev/null 2>&1; then
-  printf 'WARN: pre-commit not on PATH; run `pip install pre-commit==4.6.0` first\n' >&2
+if ! command -v prek >/dev/null 2>&1; then
+  printf 'WARN: prek not on PATH; install it, then run `prek install --hook-type pre-commit --hook-type commit-msg` in %s\n' "$REPO" >&2
   exit 0
 fi
 
 cd "$REPO"
-pre-commit install
-printf 'OK: pre-commit hook installed at %s/.git/hooks/pre-commit\n' "$REPO"
+prek install --hook-type pre-commit --hook-type commit-msg
+printf 'OK: prek hooks installed in %s/.git/hooks\n' "$REPO"
