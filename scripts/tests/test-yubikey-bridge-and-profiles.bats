@@ -91,6 +91,9 @@ assert d["ProgramArguments"][2]
 }
 
 @test "macos_bridge_hook_renders_only_on_macos_and_is_valid_bash" {
+  # Newer chezmoi types .chezmoi.destDir as chezmoi.AbsPath, which joinPath rejects.
+  run grep -E '\{\{[^}]*joinPath[^}]*\.chezmoi\.destDir' "$HOOK"
+  [ "$status" -ne 0 ]
   command -v chezmoi >/dev/null 2>&1 || skip "chezmoi not on PATH"
   for host in devpod linux-other ios; do
     cz "$host" execute-template < "$HOOK" > "${BATS_TEST_TMPDIR}/out" 2>/dev/null
