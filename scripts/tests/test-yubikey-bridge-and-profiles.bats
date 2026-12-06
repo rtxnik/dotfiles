@@ -75,6 +75,12 @@ assert d["ProgramArguments"][2]
   run env YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="$sock" /bin/sh -c "$cmd"
   [ "$status" -eq 0 ]
   [ ! -L "$sock" ]
+
+  # Empty SSH_AUTH_SOCK or missing parent dir exits cleanly without error.
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="${BATS_TEST_TMPDIR}/no-such-dir/Listeners" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
 }
 
 @test "scdaemon_conf_enables_shared_pcsc_without_ccid_lock" {
@@ -98,6 +104,24 @@ assert d["ProgramArguments"][2]
     run shellcheck --severity=warning "${BATS_TEST_TMPDIR}/macos.sh"
     [ "$status" -eq 0 ]
   fi
+
+  # Execute rendered hook with mocked gpgconf + launchctl against destDir.
+  local stubs="${BATS_TEST_TMPDIR}/stubs" log="${BATS_TEST_TMPDIR}/calls.log"
+  mkdir -p "$stubs" "${BATS_TEST_TMPDIR}/home/Library/LaunchAgents"
+  : > "${BATS_TEST_TMPDIR}/home/Library/LaunchAgents/com.rtxnik.yubikey-agent-docker-bridge.plist"
+  printf '#!/bin/sh\necho "gpgconf $*" >> "%s"\n' "$log" > "$stubs/gpgconf"
+  printf '#!/bin/sh\necho "launchctl $*" >> "%s"\nexit "${MOCK_LAUNCHCTL_RC:-0}"\n' "$log" > "$stubs/launchctl"
+  chmod +x "$stubs/gpgconf" "$stubs/launchctl"
+
+  run env PATH="$stubs:$PATH" bash "${BATS_TEST_TMPDIR}/macos.sh"
+  [ "$status" -eq 0 ]
+  grep -qxF "gpgconf --kill scdaemon" "$log"
+  grep -qE "^launchctl bootout gui/[0-9]+ .*/com\.rtxnik\.yubikey-agent-docker-bridge\.plist$" "$log"
+  grep -qE "^launchctl bootstrap gui/[0-9]+ .*/com\.rtxnik\.yubikey-agent-docker-bridge\.plist$" "$log"
+
+  run env PATH="$stubs:$PATH" MOCK_LAUNCHCTL_RC=1 bash "${BATS_TEST_TMPDIR}/macos.sh"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"WARN: could not bootstrap"* ]]
 }
 
 @test "chezmoiignore_keeps_macos_plumbing_off_other_hosts" {
@@ -128,22 +152,38 @@ assert d["ProgramArguments"][2]
   run jq -er '.postStartCommand' "$PROFILES/synopra/devcontainer.json"
   [ "$status" -eq 0 ]
   [[ "$output" == *'docker compose -f docker-compose.dev.yml up -d'* ]]
+
+  # Execute postStartCommand on a fresh home (no agents-memory) and with a stub.
+  local fakehome="${BATS_TEST_TMPDIR}/fakehome" marker="${BATS_TEST_TMPDIR}/woke"
+  mkdir -p "$fakehome/.local/bin"
+  cmd="$(jq -er '.postStartCommand' "$PROFILES/web/devcontainer.json")"
+  run env HOME="$fakehome" sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  printf '#!/bin/sh\necho "$*" > "%s"\n' "$marker" > "$fakehome/.local/bin/agents-memory"
+  chmod +x "$fakehome/.local/bin/agents-memory"
+  run env HOME="$fakehome" sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$marker" ] && break; sleep 0.1; done
+  [ "$(cat "$marker")" = "wake" ]
 }
 
 @test "only_ops_profiles_mount_the_yubikey_agent_socket" {
   local want="source=/run/host-services/ssh-auth.sock,target=/run/host-services/ssh-auth.sock,type=bind"
-  local f p has
+  local f p has cmd
   for f in "$PROFILES"/*/devcontainer.json; do
     p="$(basename "$(dirname "$f")")"
     has="$(jq -r --arg m "$want" '[.mounts[]? | select(. == $m)] | length' "$f")"
+    cmd="$(jq -er '.postStartCommand' "$f")"
     # Never override SSH_AUTH_SOCK globally in containerEnv: agents opt in explicitly.
     run jq -e '.containerEnv.SSH_AUTH_SOCK' "$f"
     [ "$status" -ne 0 ]
     case "$p" in
       default|devops|k8s|meta|rwctl)
-        [ "$has" = "1" ] ;;
+        [ "$has" = "1" ]
+        [[ "$cmd" == *'sudo chmod 666 /run/host-services/ssh-auth.sock'* ]] ;;
       *)
-        [ "$has" = "0" ] ;;
+        [ "$has" = "0" ]
+        [[ "$cmd" != *'ssh-auth.sock'* ]] ;;
     esac
   done
 }

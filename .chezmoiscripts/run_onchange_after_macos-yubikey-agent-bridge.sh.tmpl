@@ -11,7 +11,7 @@ if command -v gpgconf >/dev/null 2>&1; then
     gpgconf --kill scdaemon 2>/dev/null || true
 fi
 
-plist="$HOME/Library/LaunchAgents/com.rtxnik.yubikey-agent-docker-bridge.plist"
+plist={{ joinPath .chezmoi.destDir "Library/LaunchAgents/com.rtxnik.yubikey-agent-docker-bridge.plist" | quote }}
 if [[ -f "$plist" ]] && command -v launchctl >/dev/null 2>&1; then
     uid="$(id -u)"
     launchctl bootout "gui/$uid" "$plist" 2>/dev/null || true
