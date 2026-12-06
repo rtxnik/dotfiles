@@ -33,6 +33,16 @@ scripts/tests
 AGENTS.md
 docs/agents
 
+{{- if ne .host "macos" }}
+
+# --------------------------------------------------------------------------
+# macOS-only host plumbing
+# --------------------------------------------------------------------------
+# LaunchAgents and PC/SC scdaemon sharing apply only to the Mac host.
+Library
+.gnupg
+{{- end }}
+
 {{- if eq .host "devpod" }}
 
 # --------------------------------------------------------------------------

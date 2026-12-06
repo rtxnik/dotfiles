@@ -15,5 +15,6 @@
 		"WORKSPACE_PROFILE": "web"
 	},
 	"postCreateCommand": "bash .devcontainer/post-create.sh",
+	"postStartCommand": "if [ -x \"$HOME/.local/bin/agents-memory\" ]; then setsid \"$HOME/.local/bin/agents-memory\" wake </dev/null >/dev/null 2>&1 & fi",
 	"remoteUser": "vscode"
 }
