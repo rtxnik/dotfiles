@@ -67,20 +67,45 @@ assert d["ProgramArguments"][2]
   [ "$status" -eq 0 ]
   [ ! -L "$sockdir/Listeners" ]
 
-  # If SSH_AUTH_SOCK already equals the yubikey-agent socket, never self-symlink it.
+  # If SSH_AUTH_SOCK already equals the yubikey-agent socket and no launchd
+  # Listeners socket matches, never self-symlink it.
   printf '#!/bin/sh\nexit 0\n' > "$prefix/bin/yubikey-agent"
   chmod +x "$prefix/bin/yubikey-agent"
   sock="$prefix/var/run/yubikey-agent.sock"
   touch "$sock"
-  run env YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="$sock" /bin/sh -c "$cmd"
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" YUBIKEY_LAUNCHD_GLOB="${BATS_TEST_TMPDIR}/none/*/Listeners" SSH_AUTH_SOCK="$sock" /bin/sh -c "$cmd"
   [ "$status" -eq 0 ]
   [ ! -L "$sock" ]
 
-  # Empty SSH_AUTH_SOCK or missing parent dir exits cleanly without error.
-  run env YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="" /bin/sh -c "$cmd"
+  # Empty SSH_AUTH_SOCK with no matching launchd socket or missing parent dir exits cleanly.
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" YUBIKEY_LAUNCHD_GLOB="${BATS_TEST_TMPDIR}/none/*/Listeners" SSH_AUTH_SOCK="" /bin/sh -c "$cmd"
   [ "$status" -eq 0 ]
-  run env YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="${BATS_TEST_TMPDIR}/no-such-dir/Listeners" /bin/sh -c "$cmd"
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" YUBIKEY_LAUNCHD_GLOB="${BATS_TEST_TMPDIR}/none/*/Listeners" SSH_AUTH_SOCK="${BATS_TEST_TMPDIR}/no-such-dir/Listeners" /bin/sh -c "$cmd"
   [ "$status" -eq 0 ]
+}
+
+@test "yubikey_bridge_plist_falls_back_to_launchd_glob_when_env_empty" {
+  cmd="$(plist_cmd)"
+  prefix="${BATS_TEST_TMPDIR}/brew"
+  ld="${BATS_TEST_TMPDIR}/var-run/com.apple.launchd.TEST123"
+  mkdir -p "$prefix/bin" "$prefix/var/run" "$ld"
+  printf '#!/bin/sh\nexit 0\n' > "$prefix/bin/yubikey-agent"
+  chmod +x "$prefix/bin/yubikey-agent"
+  python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' "$ld/Listeners"
+
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" \
+    YUBIKEY_LAUNCHD_GLOB="${BATS_TEST_TMPDIR}/var-run/com.apple.launchd.*/Listeners ${BATS_TEST_TMPDIR}/missing/*/Listeners" \
+    SSH_AUTH_SOCK="" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ -L "$ld/Listeners" ]
+  [ "$(readlink "$ld/Listeners")" = "$prefix/var/run/yubikey-agent.sock" ]
+
+  # Re-running against the existing (even dangling) symlink updates it cleanly.
+  run env YUBIKEY_AGENT_PREFIXES="$prefix" \
+    YUBIKEY_LAUNCHD_GLOB="${BATS_TEST_TMPDIR}/var-run/com.apple.launchd.*/Listeners" \
+    SSH_AUTH_SOCK="" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$ld/Listeners")" = "$prefix/var/run/yubikey-agent.sock" ]
 }
 
 @test "scdaemon_conf_enables_shared_pcsc_without_ccid_lock" {
