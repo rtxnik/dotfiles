@@ -1,0 +1,21 @@
+{{- if eq .host "macos" -}}
+#!/bin/bash
+# macOS only: renders empty on other hosts so chezmoi never runs it there.
+# Reload the yubikey-agent Docker bridge LaunchAgent and restart scdaemon
+# whenever either managed file changes.
+# plist hash: {{ include "private_Library/LaunchAgents/private_com.rtxnik.yubikey-agent-docker-bridge.plist" | sha256sum }}
+# scdaemon hash: {{ include "private_dot_gnupg/private_scdaemon.conf" | sha256sum }}
+set -euo pipefail
+
+if command -v gpgconf >/dev/null 2>&1; then
+    gpgconf --kill scdaemon 2>/dev/null || true
+fi
+
+plist={{ joinPath .chezmoi.destDir "Library/LaunchAgents/com.rtxnik.yubikey-agent-docker-bridge.plist" | quote }}
+if [[ -f "$plist" ]] && command -v launchctl >/dev/null 2>&1; then
+    uid="$(id -u)"
+    launchctl bootout "gui/$uid" "$plist" 2>/dev/null || true
+    launchctl bootstrap "gui/$uid" "$plist" 2>/dev/null || \
+        echo "WARN: could not bootstrap $plist (run from a macOS GUI session)" >&2
+fi
+{{ end -}}

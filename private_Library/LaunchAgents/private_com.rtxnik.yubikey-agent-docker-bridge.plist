@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.rtxnik.yubikey-agent-docker-bridge</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string>for base in ${YUBIKEY_AGENT_PREFIXES:-/opt/homebrew /usr/local}; do [ -x "$base/bin/yubikey-agent" ] || continue; sock="$base/var/run/yubikey-agent.sock"; [ -n "${SSH_AUTH_SOCK:-}" ] &amp;&amp; [ "$SSH_AUTH_SOCK" != "$sock" ] &amp;&amp; [ -d "$(dirname "$SSH_AUTH_SOCK")" ] || exit 0; exec /bin/ln -sfn "$sock" "$SSH_AUTH_SOCK"; done</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>
