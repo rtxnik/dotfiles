@@ -8,7 +8,7 @@
 	<array>
 		<string>/bin/sh</string>
 		<string>-c</string>
-		<string>for base in ${YUBIKEY_AGENT_PREFIXES:-/opt/homebrew /usr/local}; do [ -x "$base/bin/yubikey-agent" ] || continue; sock="$base/var/run/yubikey-agent.sock"; [ -n "${SSH_AUTH_SOCK:-}" ] &amp;&amp; [ "$SSH_AUTH_SOCK" != "$sock" ] &amp;&amp; [ -d "$(dirname "$SSH_AUTH_SOCK")" ] || exit 0; exec /bin/ln -sfn "$sock" "$SSH_AUTH_SOCK"; done</string>
+		<string>for base in ${YUBIKEY_AGENT_PREFIXES:-/opt/homebrew /usr/local}; do [ -x "$base/bin/yubikey-agent" ] || continue; sock="$base/var/run/yubikey-agent.sock"; target="${SSH_AUTH_SOCK:-}"; if [ -z "$target" ] || [ "$target" = "$sock" ]; then target=""; for cand in ${YUBIKEY_LAUNCHD_GLOB:-/var/run/com.apple.launchd.*/Listeners /private/tmp/com.apple.launchd.*/Listeners}; do if { [ -S "$cand" ] || [ -L "$cand" ]; } &amp;&amp; [ -O "$(dirname "$cand")" ]; then target="$cand"; break; fi; done; fi; [ -n "$target" ] &amp;&amp; [ "$target" != "$sock" ] &amp;&amp; [ -d "$(dirname "$target")" ] || exit 0; exec /bin/ln -sfn "$sock" "$target"; done</string>
 	</array>
 	<key>RunAtLoad</key>
 	<true/>
