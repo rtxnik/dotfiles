@@ -8,6 +8,11 @@ SCDAEMON="$REPO_ROOT/private_dot_gnupg/private_scdaemon.conf"
 HOOK="$REPO_ROOT/.chezmoiscripts/run_onchange_after_macos-yubikey-agent-bridge.sh.tmpl"
 PROFILES="$REPO_ROOT/dot_config/workspaces/profiles"
 
+setup() {
+  # Never discover or launch the real user's GPG agent in legacy fixtures.
+  export GPG_AGENT_SOCKET="${BATS_TEST_TMPDIR}/missing-gpg-agent.sock"
+}
+
 cz() {
   local host="$1"
   shift
@@ -108,6 +113,84 @@ assert d["ProgramArguments"][2]
   [ "$(readlink "$ld/Listeners")" = "$prefix/var/run/yubikey-agent.sock" ]
 }
 
+@test "bridge_prefers_owned_gpg_socket_and_keeps_real_socket_intact" {
+  local cmd prefix sock target
+  cmd="$(plist_cmd)"
+  prefix="${BATS_TEST_TMPDIR}/brew"
+  sock="${BATS_TEST_TMPDIR}/gpg.sock"
+  target="${BATS_TEST_TMPDIR}/Listeners"
+  mkdir -p "$prefix/bin" "$prefix/var/run"
+  printf '#!/bin/sh\nexit 0\n' > "$prefix/bin/yubikey-agent"
+  chmod +x "$prefix/bin/yubikey-agent"
+  python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' "$sock"
+  touch "$target"
+
+  run env GPG_AGENT_SOCKET="$sock" YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="$target" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$target")" = "$sock" ]
+  [ -S "$sock" ]
+  [ ! -L "$sock" ]
+
+  run env GPG_AGENT_SOCKET="$sock" YUBIKEY_AGENT_PREFIXES="$prefix" SSH_AUTH_SOCK="$target" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ "$(readlink "$target")" = "$sock" ]
+  [ ! -L "$sock" ]
+}
+
+@test "bridge_starts_gpg_agent_when_socket_is_absent_at_login" {
+  local cmd prefix sock target log
+  cmd="$(plist_cmd)"
+  prefix="${BATS_TEST_TMPDIR}/gpg-prefix"
+  sock="${BATS_TEST_TMPDIR}/boot-gpg.sock"
+  target="${BATS_TEST_TMPDIR}/Listeners"
+  log="${BATS_TEST_TMPDIR}/gpg-calls"
+  mkdir -p "$prefix/bin"
+  cat > "$prefix/bin/gpgconf" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$TEST_GPG_LOG"
+case "$*" in
+  '--launch gpg-agent')
+    python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' "$TEST_GPG_SOCKET" ;;
+  '--list-dirs agent-ssh-socket') printf '%s\n' "$TEST_GPG_SOCKET" ;;
+  *) exit 99 ;;
+esac
+STUB
+  chmod +x "$prefix/bin/gpgconf"
+  touch "$target"
+  [ ! -e "$sock" ]
+
+  run env -u GPG_AGENT_SOCKET GPG_AGENT_PREFIXES="$prefix" TEST_GPG_SOCKET="$sock" TEST_GPG_LOG="$log" \
+    YUBIKEY_AGENT_PREFIXES="${BATS_TEST_TMPDIR}/missing" SSH_AUTH_SOCK="$target" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ -S "$sock" ]
+  [ "$(readlink "$target")" = "$sock" ]
+  [ "$(cat "$log")" = $'--launch gpg-agent\n--list-dirs agent-ssh-socket' ]
+}
+
+@test "bridge_refuses_self_target_and_unowned_target_directory" {
+  local cmd sock
+  cmd="$(plist_cmd)"
+  sock="${BATS_TEST_TMPDIR}/gpg.sock"
+  python3 -c 'import socket, sys; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.close()' "$sock"
+
+  run env GPG_AGENT_SOCKET="$sock" SSH_AUTH_SOCK="$sock" YUBIKEY_LAUNCHD_GLOB="${BATS_TEST_TMPDIR}/none/*/Listeners" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ -S "$sock" ]
+  [ ! -L "$sock" ]
+
+  # An alternate spelling still denotes the real socket and must not replace it.
+  run env GPG_AGENT_SOCKET="$sock" SSH_AUTH_SOCK="${BATS_TEST_TMPDIR}/./gpg.sock" /bin/sh -c "$cmd"
+  [ "$status" -eq 0 ]
+  [ -S "$sock" ]
+  [ ! -L "$sock" ]
+
+  if [ -d /var/empty ] && [ ! -O /var/empty ]; then
+    run env GPG_AGENT_SOCKET="$sock" SSH_AUTH_SOCK=/var/empty/ws-agent-test-Listeners /bin/sh -c "$cmd"
+    [ "$status" -eq 0 ]
+    [ ! -e /var/empty/ws-agent-test-Listeners ]
+  fi
+}
+
 @test "scdaemon_conf_enables_shared_pcsc_without_ccid_lock" {
   run grep -Fx "disable-ccid" "$SCDAEMON"
   [ "$status" -eq 0 ]
@@ -143,7 +226,7 @@ assert d["ProgramArguments"][2]
 
   run env PATH="$stubs:$PATH" bash "${BATS_TEST_TMPDIR}/macos.sh"
   [ "$status" -eq 0 ]
-  grep -qxF "gpgconf --kill scdaemon" "$log"
+  ! grep -q "gpgconf " "$log"
   grep -qE "^launchctl bootout gui/[0-9]+ .*/com\.rtxnik\.yubikey-agent-docker-bridge\.plist$" "$log"
   grep -qE "^launchctl bootstrap gui/[0-9]+ .*/com\.rtxnik\.yubikey-agent-docker-bridge\.plist$" "$log"
 
@@ -195,23 +278,10 @@ assert d["ProgramArguments"][2]
   [ "$(cat "$marker")" = "wake" ]
 }
 
-@test "only_ops_profiles_mount_the_yubikey_agent_socket" {
-  local want="source=/run/host-services/ssh-auth.sock,target=/run/host-services/ssh-auth.sock,type=bind"
-  local f p has cmd
+@test "profiles leave SSH agent mount selection to ws" {
   for f in "$PROFILES"/*/devcontainer.json; do
-    p="$(basename "$(dirname "$f")")"
-    has="$(jq -r --arg m "$want" '[.mounts[]? | select(. == $m)] | length' "$f")"
-    cmd="$(jq -er '.postStartCommand' "$f")"
-    # Never override SSH_AUTH_SOCK globally in containerEnv: agents opt in explicitly.
-    run jq -e '.containerEnv.SSH_AUTH_SOCK' "$f"
-    [ "$status" -ne 0 ]
-    case "$p" in
-      default|devops|k8s|meta|rwctl)
-        [ "$has" = "1" ]
-        [[ "$cmd" == *'sudo chmod 666 /run/host-services/ssh-auth.sock'* ]] ;;
-      *)
-        [ "$has" = "0" ]
-        [[ "$cmd" != *'ssh-auth.sock'* ]] ;;
-    esac
+    jq -e '(.containerEnv | has("SSH_AUTH_SOCK") | not) and
+      ([.mounts[]? | contains("/run/host-services/ssh-auth.sock")] | any | not)' "$f"
+    ! grep -q 'chmod.*ssh-auth.sock' "$f"
   done
 }

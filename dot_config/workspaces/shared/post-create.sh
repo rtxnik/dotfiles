@@ -7,18 +7,61 @@ set -euo pipefail
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$1"; }
 
+setup_state="$HOME/.local/state/ws/setup-complete"
+if [[ ${1:-} == --check ]]; then
+    if [[ -f "$setup_state" && -r "$HOME/.zshenv" && -x "$HOME/.local/bin/devpod-ssh-agent" ]]; then
+        exit 0
+    fi
+    log 'Setup is incomplete. Check the initial postCreate output before rerunning it.'
+    exit 1
+fi
+rm -f -- "$setup_state"
+
 log "Starting environment setup"
 
-if command -v zsh &>/dev/null; then
-    sudo chsh -s "$(command -v zsh)" "$USER" 2>/dev/null || true
+export PATH="$HOME/.local/bin:$PATH"
+export DEVPOD=1
+
+install_chezmoi() (
+    umask 077
+    local installer
+    installer=$(mktemp)
+    trap 'rm -f -- "$installer"' EXIT
+    curl -fsSL https://get.chezmoi.io -o "$installer"
+    mkdir -p "$HOME/.local/bin"
+    sh "$installer" -b "$HOME/.local/bin"
+)
+
+for dependency in zsh ssh-add timeout; do
+    command -v "$dependency" >/dev/null || { log "Missing required tool: $dependency"; exit 1; }
+done
+timeout --signal=KILL 1s true
+zsh_path=$(command -v zsh)
+login_user=$(id -un)
+login_shell() { getent passwd "$login_user" | cut -d: -f7; }
+if [[ $(readlink -f -- "$(login_shell)") != "$(readlink -f -- "$zsh_path")" ]]; then
+    sudo chsh -s "$zsh_path" "$login_user"
+fi
+if [[ $(readlink -f -- "$(login_shell)") != "$(readlink -f -- "$zsh_path")" ]]; then
+    log "The login shell for $login_user did not switch to Zsh"
+    exit 1
 fi
 
 if ! command -v chezmoi &>/dev/null; then
-    log "Installing chezmoi and applying dotfiles"
-    sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply https://github.com/rtxnik/dotfiles.git
-else
+    log "Installing chezmoi"
+    install_chezmoi
+fi
+source_dir=$(chezmoi source-path)
+if [[ -e "$source_dir/.git" ]]; then
     log "Updating dotfiles"
-    chezmoi update --apply || true
+    chezmoi update --apply
+else
+    log "Applying dotfiles"
+    chezmoi init --apply https://github.com/rtxnik/dotfiles.git
+fi
+if [[ ! -r "$HOME/.zshenv" || ! -x "$HOME/.local/bin/devpod-ssh-agent" ]]; then
+    log "Dotfiles setup did not install .zshenv and the executable devpod-ssh-agent"
+    exit 1
 fi
 
 if [[ ! -d "$HOME/.zsh/pure" ]]; then
@@ -26,8 +69,6 @@ if [[ ! -d "$HOME/.zsh/pure" ]]; then
     mkdir -p "$HOME/.zsh"
     git clone --depth=1 https://github.com/sindresorhus/pure.git "$HOME/.zsh/pure"
 fi
-
-export PATH="$HOME/.local/bin:$PATH"
 
 WORKSPACE_MISE="$PWD/.devcontainer/mise.toml"
 
@@ -126,4 +167,6 @@ if [[ -n "${WORKSPACE_PROFILE:-}" ]]; then
     fi
 fi
 
+mkdir -p -- "$(dirname -- "$setup_state")"
+(umask 077; : > "$setup_state")
 log "Setup complete"

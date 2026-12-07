@@ -1,0 +1,14 @@
+# BEGIN devpod stable SSH agent
+# Source only inside a container. The host's shell/agent configuration is untouched.
+if [ -f /.dockerenv ] || [ -n "${DEVPOD-}" ] || [ -n "${DEVCONTAINER_TYPE-}" ] ||
+   [ -n "${REMOTE_CONTAINERS-}" ] || [ -n "${CODESPACES-}" ]; then
+    if [ -x "$HOME/.local/bin/devpod-ssh-agent" ]; then
+        if _devpod_agent_socket=$("$HOME/.local/bin/devpod-ssh-agent" 2>/dev/null); then
+            if [ -n "$_devpod_agent_socket" ] && [ -S "$_devpod_agent_socket" ]; then
+                export SSH_AUTH_SOCK="$_devpod_agent_socket"
+            fi
+        fi
+        unset _devpod_agent_socket
+    fi
+fi
+# END devpod stable SSH agent

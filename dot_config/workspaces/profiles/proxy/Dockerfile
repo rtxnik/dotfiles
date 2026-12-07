@@ -1,13 +1,21 @@
 # Base image pinned by manifest-list (index) digest = ubuntu:24.04.
 # Dockerfile has no inline comments on instruction lines, so the tag note lives here.
 # Refresh procedure: workspace-cli docs/proxy-runbook.md
-FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54
+FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS proxy-base
+
+LABEL ws.proxy.fixed-egress="1"
+LABEL ws.proxy.separate-uplink="1"
+
+# Only fixed-egress mode reads this setting; the legacy datapath is unchanged.
+# Its client network must be supplied explicitly as WS_PROXY_CLIENT_SUBNET.
+ENV WS_PROXY_REQUIRE_SEPARATE_UPLINK=1
 
 ARG XRAY_VERSION=v26.2.6
+LABEL ws.egress.xray-version=$XRAY_VERSION
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       ca-certificates curl unzip iptables libcap2-bin iproute2 bind9-dnsutils \
+       ca-certificates curl jq unzip iptables libcap2-bin iproute2 bind9-dnsutils \
     && rm -rf /var/lib/apt/lists/* \
     && useradd -r -s /usr/sbin/nologin xray \
     && ARCH=$(dpkg --print-architecture) \
@@ -34,10 +42,33 @@ RUN apt-get update \
        || { echo "setcap failed: xray has no cap_net_admin (nosuid/no-xattr fs?)" >&2; exit 1; } \
     && rm -rf /tmp/xray /tmp/xray.zip /tmp/xray.zip.dgst
 
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -sf --max-time 5 https://ifconfig.me || exit 1
-
+FROM proxy-base AS primary
+COPY --chmod=0755 entrypoint.sh /entrypoint.sh
+ENV WS_PROXY_FIXED_EGRESS=1 WS_PROXY_GUARD_REQUIRED=1
+LABEL ws.egress.component="primary-proxy"
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=3 CMD ["/entrypoint.sh", "--health"]
 ENTRYPOINT ["/entrypoint.sh"]
+
+FROM proxy-base AS residential
+COPY --chmod=0755 residential-entrypoint.sh /entrypoint.sh
+ENV WS_PROXY_FIXED_EGRESS=1 WS_PROXY_GUARD_REQUIRED=1
+LABEL ws.egress.component="residential-proxy"
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=3 CMD ["/entrypoint.sh", "--health"]
+ENTRYPOINT ["/entrypoint.sh"]
+
+FROM ubuntu:24.04@sha256:786a8b558f7be160c6c8c4a54f9a57274f3b4fb1491cf65146521ae77ff1dc54 AS guard-base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl jq iptables util-linux \
+    && rm -rf /var/lib/apt/lists/*
+HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=3 CMD ["/guard.sh", "--health"]
+ENTRYPOINT ["/guard.sh"]
+
+FROM guard-base AS primary-guard
+COPY --chmod=0755 guard.sh /guard.sh
+LABEL ws.egress.component="primary-guard"
+
+FROM guard-base AS residential-guard
+COPY --chmod=0755 residential-guard.sh /guard.sh
+LABEL ws.egress.component="residential-guard"
+
+FROM primary AS default
