@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Post-create setup (shared across all profiles)
+# ws-post-create-contract: 1
 # =============================================================================
 
 set -euo pipefail
@@ -8,8 +9,10 @@ set -euo pipefail
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$1"; }
 
 setup_state="$HOME/.local/state/ws/setup-complete"
+setup_identity=$(stat -c '%d:%i' /etc/hostname)
 if [[ ${1:-} == --check ]]; then
-    if [[ -f "$setup_state" && -r "$HOME/.zshenv" && -x "$HOME/.local/bin/devpod-ssh-agent" ]]; then
+    if [[ -f "$setup_state" && $(<"$setup_state") == "$setup_identity" &&
+          -r "$HOME/.zshenv" && -x "$HOME/.local/bin/devpod-ssh-agent" ]]; then
         exit 0
     fi
     log 'Setup is incomplete. Check the initial postCreate output before rerunning it.'
@@ -168,5 +171,5 @@ if [[ -n "${WORKSPACE_PROFILE:-}" ]]; then
 fi
 
 mkdir -p -- "$(dirname -- "$setup_state")"
-(umask 077; : > "$setup_state")
+(umask 077; printf '%s\n' "$setup_identity" >"$setup_state")
 log "Setup complete"

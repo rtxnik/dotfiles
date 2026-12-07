@@ -15,8 +15,8 @@ source = (BASE / "residential-guard.sh").read_text()
 helpers = source.split("# BEGIN workstation firewall helpers", 1)[1].split(
     "# END workstation firewall helpers", 1)[0]
 original = (BASE / "guard.sh").read_text()
-original_helpers = original.split("# Print only the rules in a chain;", 1)[1]
-original_helpers = "# Print only the rules in a chain;" + original_helpers.split("\nclose_gate()", 1)[0]
+original_helpers = original.split("# BEGIN workstation firewall helpers", 1)[1].split(
+    "# END workstation firewall helpers", 1)[0]
 
 
 def anchor(chain, target, quoted=False):

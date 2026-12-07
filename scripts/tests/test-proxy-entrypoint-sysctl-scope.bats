@@ -6,16 +6,13 @@
 # them. They carry no traffic, so asserting their values only bricks startup.
 
 REPO_ROOT="${BATS_TEST_DIRNAME}/../.."
-ENTRYPOINT="${REPO_ROOT}/dot_config/workspaces/profiles/proxy/entrypoint.sh"
+ENTRYPOINT="${REPO_ROOT}/dot_config/workspaces/profiles/proxy/proxy-runtime.sh"
 
 @test "sysctl assert iterates the scoped datapath interface list" {
-  local file
-  for file in "${ENTRYPOINT}" "$(dirname "${ENTRYPOINT}")/residential-entrypoint.sh"; do
-    run grep -F 'sysctl_interfaces=(all default lo "$client_if" "$uplink_if")' "$file"
-    [ "$status" -eq 0 ]
-    run grep -F 'for ifc in "${sysctl_interfaces[@]}"' "$file"
-    [ "$status" -eq 0 ]
-  done
+  run grep -F 'sysctl_interfaces=(all default lo "$client_if" "$uplink_if")' "${ENTRYPOINT}"
+  [ "$status" -eq 0 ]
+  run grep -F 'for ifc in "${sysctl_interfaces[@]}"' "${ENTRYPOINT}"
+  [ "$status" -eq 0 ]
 }
 
 @test "only the two best-effort write loops glob conf/* (asserts must not)" {

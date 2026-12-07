@@ -12,7 +12,7 @@ import tempfile
 
 
 BASE = pathlib.Path(__file__).resolve().parents[2] / "dot_config/workspaces/profiles/proxy"
-source = (BASE / "guard.sh").read_text()
+source = (BASE / "guard-runtime.sh").read_text()
 helpers = source.split("# BEGIN target discovery helpers", 1)[1].split(
     "# END target discovery helpers", 1
 )[0]

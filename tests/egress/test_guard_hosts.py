@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 BASE = Path(__file__).resolve().parents[2] / "dot_config/workspaces/profiles/proxy"
-GUARD = (BASE / "guard.sh").read_text()
+GUARD = (BASE / "guard-runtime.sh").read_text()
 HELPERS = GUARD.split("# BEGIN managed hosts helpers", 1)[1].split("# END managed hosts helpers", 1)[0]
 BEGIN = "# BEGIN ws-egress managed hosts"
 END = "# END ws-egress managed hosts"
@@ -29,7 +29,7 @@ def update(path, mapping):
 
 
 def main():
-    with tempfile.TemporaryDirectory(dir=BASE, prefix="hosts-test-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="hosts-test-") as temporary:
         root = Path(temporary)
         path = root / "hosts"
         original = ("# keep api in this comment\n127.0.0.1\tlocalhost\n::1 localhost ip6-localhost\n"
@@ -61,6 +61,37 @@ def main():
         assert update(link, mapping).returncode != 0
         assert path.read_text() == malformed
         print("PASS: original lines, comments/user overrides, inode, repeat, rename, malformed block, symlink")
+
+    with tempfile.TemporaryDirectory(prefix="guard-route-test-") as temporary:
+        root = Path(temporary)
+        request = shell('host_map=""; PROXY_IP=172.28.0.2; build_exec_request; printf "%s" "$route_request"')
+        assert request.returncode == 0, request.stderr
+        fixture = root / "resolv.conf"
+        command = json.loads(request.stdout)["Cmd"]
+        command[-1] = command[-1].replace("/etc/resolv.conf", str(fixture))
+        envoy = root / "ip"
+        envoy.write_text("""#!/bin/sh
+case "$*" in
+  '-4 route show default') cat "$TEST_ROUTE" ;;
+  '-4 route flush exact 0.0.0.0/0'|'-4 route replace default via 172.28.0.2')
+    printf '%s\n' "$*" >> "$TEST_LOG" ;;
+  *) exit 99 ;;
+esac
+""")
+        envoy.chmod(0o700)
+        route, calls = root / "route", root / "exec.log"
+        environment = dict(os.environ, PATH=str(root) + ":" + os.defpath,
+                           TEST_ROUTE=str(route), TEST_LOG=str(calls))
+        fixture.write_text("nameserver 127.0.0.11\n")
+        route.write_text("default via 172.28.0.1 dev eth0 metric 10\ndefault via 172.28.0.2 dev eth0\n")
+        subprocess.run(command, cwd=root, env=environment, check=True, timeout=5)
+        assert calls.read_text().splitlines() == ["-4 route flush exact 0.0.0.0/0", "-4 route replace default via 172.28.0.2"]
+        assert fixture.read_text() == "nameserver 1.1.1.1\n"
+        calls.write_text("")
+        route.write_text("default via 172.28.0.2 dev eth0\n")
+        subprocess.run(command, cwd=root, env=environment, check=True, timeout=5)
+        assert calls.read_text() == ""
+        print("PASS: extra default route removed, resolver restored, stable routes left alone")
 
     network_id = "a" * 64
     target_id = "b" * 64

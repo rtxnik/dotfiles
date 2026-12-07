@@ -191,6 +191,19 @@ except subprocess.TimeoutExpired:
                                     env=shim_environment, text=True, capture_output=True, timeout=5)
             assert (result.returncode, result.stdout, result.stderr) == (0, docker + "\n", "")
             checks += 1
+            # The interactive config must not overwrite the selected socket
+            # or start GPG when /.dockerenv is the only container indicator.
+            zshrc = (ROOT / "dot_zshrc").read_text()
+            ssh_block = zshrc.split("# SSH / GPG", 1)[1].split("# Environment", 1)[0]
+            (home / ".zshrc").write_text("# SSH / GPG" + ssh_block.replace(
+                "/.dockerenv", str(root / "docker-marker")))
+            executable(stubs / "gpgconf", "#!/bin/sh\nprintf 'called\\n' >>\"$SHIM_LOG\"\nexit 99\n")
+            executable(stubs / "gpg-connect-agent", "#!/bin/sh\nprintf 'called\\n' >>\"$SHIM_LOG\"\nexit 99\n")
+            shim_log.write_text("")
+            result = subprocess.run([zsh, "-i", "-c", 'printf "%s\\n" "$SSH_AUTH_SOCK"'],
+                                    env=shim_environment, text=True, capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, shim_log.read_text()) == (0, docker + "\n", ""), result
+            checks += 1
             print(f"PASS: {checks} selector/shim cases; hard probe timeouts; no identity output or leftover files")
     finally:
         for sock in live_sockets:

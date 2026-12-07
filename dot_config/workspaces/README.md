@@ -143,7 +143,7 @@ specific version is required.
 
 ```jsonc
 "mounts": [
-	"source=${localEnv:HOME}/.ssh,target=/home/vscode/.ssh,type=bind,readonly"
+	"source=${localEnv:HOME}/datasets,target=/home/vscode/datasets,type=bind,readonly"
 ]
 ```
 

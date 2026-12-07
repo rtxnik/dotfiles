@@ -42,6 +42,8 @@ RUN apt-get update \
        || { echo "setcap failed: xray has no cap_net_admin (nosuid/no-xattr fs?)" >&2; exit 1; } \
     && rm -rf /tmp/xray /tmp/xray.zip /tmp/xray.zip.dgst
 
+COPY proxy-runtime.sh /proxy-runtime.sh
+
 FROM proxy-base AS primary
 COPY --chmod=0755 entrypoint.sh /entrypoint.sh
 ENV WS_PROXY_FIXED_EGRESS=1 WS_PROXY_GUARD_REQUIRED=1
@@ -61,6 +63,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl jq iptables util-linux \
     && rm -rf /var/lib/apt/lists/*
 HEALTHCHECK --interval=5s --timeout=3s --start-period=30s --retries=3 CMD ["/guard.sh", "--health"]
+COPY guard-runtime.sh /guard-runtime.sh
 ENTRYPOINT ["/guard.sh"]
 
 FROM guard-base AS primary-guard

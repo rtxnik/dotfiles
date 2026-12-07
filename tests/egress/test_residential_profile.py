@@ -13,9 +13,12 @@ import sys
 import tempfile
 
 
-SOURCE = (Path(__file__).resolve().parents[2] / 'dot_config/workspaces/profiles/proxy/residential-entrypoint.sh').read_text()
-FUNCTIONS = SOURCE.split('# BEGIN fixed-egress profile', 1)[1].split(
-    '# END fixed-egress profile', 1)[0]
+RECIPE = Path(__file__).resolve().parents[2] / "dot_config/workspaces/profiles/proxy"
+SOURCE = (RECIPE / "residential-entrypoint.sh").read_text()
+RUNTIME = (RECIPE / "proxy-runtime.sh").read_text()
+FUNCTIONS = RUNTIME.split("# BEGIN shared profile helpers", 1)[1].split(
+    "# END shared profile helpers", 1)[0] + SOURCE.split("# BEGIN fixed-egress profile", 1)[1].split(
+    "# END fixed-egress profile", 1)[0]
 VALID = {'outbound': {'protocol': 'socks', 'settings': {
     'address': '8.8.8.8', 'port': 1080,
     'user': 'synthetic-user', 'pass': 'synthetic-password',

@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 
-SOURCE = pathlib.Path(__file__).resolve().parents[2] / "dot_config/workspaces/profiles/proxy/entrypoint.sh"
+SOURCE = pathlib.Path(__file__).resolve().parents[2] / "dot_config/workspaces/profiles/proxy/proxy-runtime.sh"
 source = SOURCE.read_text()
 start = source.index("strict_public_ipv4() {")
 public_ip_function = source[start:source.index("\n}\n", start) + 3]

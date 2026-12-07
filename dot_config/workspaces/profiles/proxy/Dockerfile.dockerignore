@@ -5,3 +5,5 @@
 !guard.sh
 !residential-entrypoint.sh
 !residential-guard.sh
+!guard-runtime.sh
+!proxy-runtime.sh
