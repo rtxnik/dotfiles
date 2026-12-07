@@ -195,5 +195,7 @@ shim into a temporary home, run
 `python3 tests/egress/test_agent_selector.py --startup` with chezmoi and Zsh
 on PATH. Run `bats scripts/tests/test-yubikey-bridge-and-profiles.bats` for
 the Linux bridge fixtures. These tests use fake agent sockets and system
-commands. Real Docker, launchd and hardware checks require the environments
-in the runbook.
+commands. With a checksum-verified Xray v26.2.6 binary, run
+`python3 -B tests/egress/test_dns_through_socks.py /path/to/xray` to exercise
+the DNS forwarding through a local fake SOCKS server. Real Docker, launchd
+and hardware checks require the environments in the runbook.
