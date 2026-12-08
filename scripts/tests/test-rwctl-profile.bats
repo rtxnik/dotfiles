@@ -213,6 +213,25 @@ teardown() {
   [[ "$bootstrap_output" != *"git -C $WSDIR/rwctl pull"* ]]
 }
 
+@test "rwctl_refresh_preserves_a_foreign_upstream_and_a_detached_head" {
+  setup_rwctl_fixture
+  run_bootstrap
+  checkout="$WSDIR/rwctl"
+  git -C "$checkout" remote add mirror "$REMOTE"
+  git -C "$checkout" config branch.main.remote mirror
+  original=$(git -C "$checkout" rev-parse HEAD)
+  git -C "$SEED" commit --quiet --allow-empty -m advance
+  git -C "$SEED" push --quiet origin main
+  run run_bootstrap
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"does not track origin"* ]]
+  [ "$(git -C "$checkout" rev-parse HEAD)" = "$original" ]
+  git -C "$checkout" switch --quiet --detach
+  run run_bootstrap
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$checkout" rev-parse HEAD)" = "$original" ]
+}
+
 @test "rwctl_bootstrap_treats_a_slug_prefixed_foreign_origin_as_foreign" {
   setup_rwctl_fixture
   # A second, unrelated but REACHABLE repo whose path is REPO_SLUG plus a
@@ -253,6 +272,21 @@ teardown() {
   [ "$output" = "$MIRROR" ]
   [ ! -e "$FIXTURE/links/rwctl" ]
   [[ "$bootstrap_output" != *"git -C $WSDIR/rwctl pull"* ]]
+}
+
+@test "rwctl_bootstrap_checks_the_host_and_full_repository_path_before_refresh" {
+  setup_rwctl_fixture
+  mkdir -p "$WSDIR/rwctl"
+  git init --quiet "$WSDIR/rwctl"
+  git -C "$WSDIR/rwctl" remote add origin https://example.invalid/rtxnik/rwctl.git
+  for origin in https://example.invalid/rtxnik/rwctl.git https://github.com/other/rtxnik/rwctl.git; do
+    git -C "$WSDIR/rwctl" remote set-url origin "$origin"
+    run env GIT_ALLOW_PROTOCOL=file RWCTL_CHECKOUT_ROOT="$WSDIR" RWCTL_LINK_DIR="$FIXTURE/links" \
+            RWCTL_SKIP_TOOLCHAIN=1 bash "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"expected rtxnik/rwctl — leaving it untouched"* ]]
+    [ ! -e "$FIXTURE/links/rwctl" ]
+  done
 }
 
 @test "rwctl_bootstrap_recovers_a_workspace_created_before_the_first_push" {

@@ -8,7 +8,6 @@ RUN apt-get update \
        libxcomposite1 libxdamage1 libxfixes3 libxrandr2 \
        libgbm1 libpango-1.0-0 libcairo2 libasound2t64 \
        libatspi2.0-0 libwayland-client0 \
-    && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL https://mise.jdx.dev/install.sh | sh
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PATH="/home/vscode/.local/bin:${PATH}"

@@ -104,12 +104,11 @@ The `WORKSPACE_PROFILE` env var identifies the profile in `ws list` output.
 ### Step 3: Create `Dockerfile`
 
 ```dockerfile
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-22.04
+FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL https://mise.jdx.dev/install.sh | sh
+    && apt-get install -y --no-install-recommends ca-certificates curl iproute2 \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PATH="/home/vscode/.local/bin:${PATH}"
 ```
@@ -124,9 +123,10 @@ node = "lts"
 python = "latest"
 ```
 
-Tools listed here are merged with the global mise config by
-`shared/post-create.sh` during first startup. Use `latest` unless a
-specific version is required.
+Chezmoi installs mise for the container user. During setup,
+`shared/post-create.sh` installs a snapshot of the workspace profile as
+`~/.config/mise/config.local.toml`. Its versions override the global config.
+Use `latest` unless a specific version is required.
 
 ### Customization examples
 
