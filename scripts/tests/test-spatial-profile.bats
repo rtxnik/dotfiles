@@ -657,7 +657,9 @@ EOF
 # repo-wide count would encode a claim this change does not make.
 @test "chezmoiignore_keeps_scripts_tests_out_of_home" {
   if ! command -v chezmoi >/dev/null 2>&1; then skip "chezmoi not installed"; fi
-  managed="$(chezmoi managed --source "$REPO_ROOT")"
+  config="$BATS_TEST_TMPDIR/chezmoi.yaml"
+  printf 'data:\n  host: linux-other\n' > "$config"
+  managed="$(chezmoi --config "$config" managed --source "$REPO_ROOT" --exclude=externals)"
   [ -n "$managed" ]
   run bash -c "printf '%s\n' \"\$1\" | grep '\\.bats\$' | grep -c '^scripts/tests/'" _ "$managed"
   [ "$output" = "0" ]

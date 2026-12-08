@@ -2,7 +2,7 @@
 # The ws install script is a state reconciler: it must no-op silently when the
 # installed binary is healthy and current, keep a healthy binary when the
 # latest-check is unreachable (fail-open on the check), refuse an installer
-# whose embedded signing key differs from the pinned one (the trust root must
+# whose bytes differ from the reviewed script (the trust root must
 # not float with the "latest" channel), and repair a missing binary end-to-end.
 # All network access goes through the WS_API_URL / WS_RAW_BASE seams (file://).
 
@@ -61,17 +61,18 @@ mk_ws() { # $1 = version the fake binary reports
   [ -z "$output" ]
 }
 
-@test "installer embedding a different signing key is refused" {
+@test "different installer bytes are refused even with the expected release key" {
   mk_ws 9.9.9
   printf '{"tag_name": "v9.9.10"}\n' > "$API"
   mkdir -p "${RAW}/v9.9.10/scripts"
-  printf '#!/bin/sh\nRELEASE_PUBKEY="RWSFAKEKEYFAKEKEYFAKEKEY"\n' > "${RAW}/v9.9.10/scripts/install.sh"
+  printf '#!/bin/sh\nRELEASE_PUBKEY="%s"\n' "$PUBKEY" > "${RAW}/v9.9.10/scripts/install.sh"
   run env HOME="$H" PATH="${STUB}:${PATH}" WS_API_URL="file://${API}" WS_RAW_BASE="file://${RAW}" sh "$SCRIPT"
   [ "$status" -ne 0 ]
-  [[ "$output" == *"unexpected signing key"* ]]
+  [[ "$output" == *"installer checksum mismatch"* ]]
 }
 
-@test "missing binary: installs via the fetched installer and verifies the result" {
+# Give the offline test its own reviewed installer and pin.
+fixture_installer() {
   printf '{"tag_name": "v9.9.10"}\n' > "$API"
   mkdir -p "${RAW}/v9.9.10/scripts"
   cat > "${RAW}/v9.9.10/scripts/install.sh" <<EOF
@@ -81,22 +82,24 @@ mkdir -p "\${HOME}/.local/bin"
 printf '#!/bin/sh\necho "ws 9.9.10"\n' > "\${HOME}/.local/bin/ws"
 chmod +x "\${HOME}/.local/bin/ws"
 EOF
-  run env HOME="$H" PATH="${STUB}:${PATH}" WS_API_URL="file://${API}" WS_RAW_BASE="file://${RAW}" sh "$SCRIPT"
+  digest=$(shasum -a 256 "${RAW}/v9.9.10/scripts/install.sh" | cut -d' ' -f1)
+  sed "s/^INSTALLER_SHA256=.*/INSTALLER_SHA256=$digest/" "$SCRIPT" > "$BATS_TEST_TMPDIR/hook"
+  SCRIPT="$BATS_TEST_TMPDIR/hook"
+}
+
+@test "missing binary: installs via the pinned installer with macOS shasum fallback" {
+  fixture_installer
+  for tool in curl awk sed head shasum mktemp rm sh mkdir chmod; do
+    ln -s "$(command -v "$tool")" "$STUB/$tool"
+  done
+  run env HOME="$H" PATH="${STUB}" WS_API_URL="file://${API}" WS_RAW_BASE="file://${RAW}" sh "$SCRIPT"
   [ "$status" -eq 0 ]
   [[ "$output" == *"ws 9.9.10 verified"* ]]
 }
 
 @test "broken binary (executes but reports nothing) triggers reinstall" {
   printf '#!/bin/sh\nexit 137\n' > "$H/.local/bin/ws"; chmod +x "$H/.local/bin/ws"
-  printf '{"tag_name": "v9.9.10"}\n' > "$API"
-  mkdir -p "${RAW}/v9.9.10/scripts"
-  cat > "${RAW}/v9.9.10/scripts/install.sh" <<EOF
-#!/bin/sh
-RELEASE_PUBKEY="${PUBKEY}"
-mkdir -p "\${HOME}/.local/bin"
-printf '#!/bin/sh\necho "ws 9.9.10"\n' > "\${HOME}/.local/bin/ws"
-chmod +x "\${HOME}/.local/bin/ws"
-EOF
+  fixture_installer
   run env HOME="$H" PATH="${STUB}:${PATH}" WS_API_URL="file://${API}" WS_RAW_BASE="file://${RAW}" sh "$SCRIPT"
   [ "$status" -eq 0 ]
   [[ "$output" == *"installing ws v9.9.10 (no working binary"* ]]
