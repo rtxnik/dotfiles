@@ -53,8 +53,8 @@ The invariant is enforced bidirectionally by `scripts/verify-recipients.sh` — 
 After the inventory change merges, run these commands on every host that encrypts files, before encrypting again. The init step regenerates the local age configuration from the new inventory.
 
 ```bash
-chezmoi update --init --apply
-(cd "$(chezmoi source-path)" && bash scripts/verify-recipients.sh --installed)
+chezmoi update --init --apply &&
+  (cd "$(chezmoi source-path)" && bash scripts/verify-recipients.sh --installed)
 ```
 
 ## How the iPhone host is handled

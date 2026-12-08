@@ -47,7 +47,7 @@ SCRIPT="$REPO_ROOT/scripts/verify-recipients.sh"
   [[ "$output" =~ "not found" ]] || [[ "$output" =~ "FAIL" ]]
 }
 
-@test "installed inventory is checked after regeneration and detects stale hosts" {
+@test "installed check requires recipient encryption and the current inventory" {
   export RECIPIENTS_YAML="$FIXTURES_DIR/orphan-recipients/happy-path/.age-recipients.yaml"
   export AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/happy-path/AUTHORIZED-HOSTS.md"
   export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/config"
@@ -56,7 +56,12 @@ SCRIPT="$REPO_ROOT/scripts/verify-recipients.sh"
   yq '{"encryption":"age","age":{"recipients":[.active[].pubkey]}}' "$RECIPIENTS_YAML" > "$config"
   run bash "$SCRIPT" --installed
   [ "$status" -eq 0 ]
-  yq -i '.age.recipients |= .[0:1]' "$config"
+  yq -i '.age.passphrase = true' "$config"
+  run bash "$SCRIPT" --installed
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"cannot verify installed age recipients"* ]]
+
+  yq -i '.age.passphrase = false | .age.recipients |= .[0:1]' "$config"
   run bash "$SCRIPT" --installed
   [ "$status" -eq 1 ]
   [[ "$output" == *"installed age recipients differ"* ]]
