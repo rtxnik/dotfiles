@@ -183,6 +183,8 @@ teardown() {
   setup_rwctl_fixture
   run run_bootstrap
   [ "$status" -eq 0 ]
+  # A same-name tag must not change the branch name used to find its upstream.
+  git -C "$WSDIR/rwctl" tag main
   # A later push to the remote must reach the existing checkout on re-run.
   echo "second" > "$SEED/LATER.md"
   git -C "$SEED" add LATER.md
@@ -191,6 +193,20 @@ teardown() {
   run run_bootstrap
   [ "$status" -eq 0 ]
   test -f "$WSDIR/rwctl/LATER.md"
+}
+
+@test "rwctl_refresh_follows_a_branch_outside_the_single_branch_fetch_refspec" {
+  setup_rwctl_fixture
+  checkout="$WSDIR/rwctl"
+  git clone --quiet --single-branch "$REMOTE" "$checkout"
+  git -C "$checkout" switch --quiet -c feature
+  git -C "$checkout" push --quiet --set-upstream origin feature
+  git -C "$SEED" switch --quiet -c feature
+  git -C "$SEED" commit --quiet --allow-empty -m advance
+  git -C "$SEED" push --quiet origin feature
+  run run_bootstrap
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$checkout" rev-parse HEAD)" = "$(git -C "$SEED" rev-parse HEAD)" ]
 }
 
 @test "rwctl_bootstrap_leaves_a_foreign_worktree_untouched" {

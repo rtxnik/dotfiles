@@ -75,15 +75,18 @@ sync_checkout() {
             return 0
         fi
         log "adopting the remote default branch '$default_branch'"
-        git -C "$CHECKOUT" switch -C "$default_branch" --track "origin/$default_branch" --quiet 2>/dev/null || true
+        git -C "$CHECKOUT" switch -C "$default_branch" --track "origin/$default_branch" --quiet 2>/dev/null || return 1
+        return 0
     fi
     local branch
-    branch=$(git -C "$CHECKOUT" symbolic-ref --quiet --short HEAD) || return 0
+    branch=$(git -C "$CHECKOUT" symbolic-ref --quiet HEAD) || return 0
+    branch=${branch#refs/heads/}
     if [[ $(git -C "$CHECKOUT" config --get "branch.$branch.remote") != origin ]]; then
         log "branch $branch does not track origin — leaving it unchanged"
         return 0
     fi
-    git -C "$CHECKOUT" merge --ff-only --quiet '@{upstream}' 2>/dev/null ||
+    # FETCH_HEAD includes the configured upstream even in a single-branch clone.
+    git -C "$CHECKOUT" merge --ff-only --quiet FETCH_HEAD 2>/dev/null ||
         log "not fast-forwardable — the branch diverged; resolve by hand"
 }
 
