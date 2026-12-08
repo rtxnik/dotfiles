@@ -57,8 +57,7 @@ Library
 # right after its `chezmoi update --apply`. Other hosts, the Mac among them,
 # still get everything. These patterns match target paths in $HOME.
 # .chezmoiscripts/run_onchange_after_devpod-remove-repo-copies.sh.tmpl removes
-# the copies that earlier applies left in a container, and the old claude.ai
-# cloud bootstrap.
+# matching tracked copies in the container. Untracked or modified files stay.
 README.md
 setup
 docs

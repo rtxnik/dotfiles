@@ -17,7 +17,7 @@ local function create_zk_note()
         return
     end
 
-    local output = vim.fn.system(string.format('zk new --vim "%s"', title))
+    local output = vim.fn.system({ "zk", "new", "--vim", title })
     local file_path = output:match("New note created: (.+)")
 
     if not file_path then

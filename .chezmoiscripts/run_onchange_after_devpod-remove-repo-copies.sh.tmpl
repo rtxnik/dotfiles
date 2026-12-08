@@ -1,27 +1,47 @@
 {{- if eq .host "devpod" -}}
 #!/bin/bash
-# DevPod containers only: on every other host this template renders empty, and
-# chezmoi runs no empty script.
-#
-# .chezmoiignore keeps the repository's own files and the profiles of other
-# projects out of a container. This removes the copies that applies before
-# that left in its home folder, and the old claude.ai cloud bootstrap. It is a
-# script because chezmoi never removes an ignored target, not even one listed
-# in .chezmoiremove. The container's own profile ($WORKSPACE_PROFILE) stays:
-# shared/post-create.sh runs its post-create script from there. So does a
-# profile this repository does not have, one made in the container.
 set -euo pipefail
 
-profiles={{ joinPath .chezmoi.sourceDir "dot_config/workspaces/profiles" | quote }}
-cd {{ .chezmoi.destDir | quote }}
-for path in README.md setup docs scripts tests .config/workspaces/cloud .config/workspaces/profiles/*; do
-    [ -e "$path" ] || [ -L "$path" ] || continue
-    case "$path" in
-        .config/workspaces/profiles/*)
-            [ "$path" = ".config/workspaces/profiles/${WORKSPACE_PROFILE:-}" ] && continue
-            [ -d "$profiles/${path##*/}" ] || continue ;;
+source_dir={{ .chezmoi.sourceDir | quote }}
+cd -- {{ .chezmoi.destDir | quote }}
+# Compare only tracked regular files. Unknown, edited or linked paths belong to the user.
+while IFS= read -r -d '' entry; do
+    metadata=${entry%%$'\t'*}
+    source_path=${entry#*$'\t'}
+    read -r mode type oid <<< "$metadata"
+    [[ $type == blob && ( $mode == 100644 || $mode == 100755 ) ]] || continue
+    case "$source_path" in
+        scripts/ci/*|scripts/lib/*|scripts/tests/*|scripts/check.sh|docs/agents/*|tests/egress/*|*.tmpl) continue ;;
+        dot_config/workspaces/profiles/*/*)
+            path=".config/${source_path#dot_config/}"
+            profile=${source_path#dot_config/workspaces/profiles/}
+            profile=${profile%%/*}
+            [[ $profile != "${WORKSPACE_PROFILE:-}" ]] || continue
+            boundary=".config/workspaces/profiles/$profile" ;;
+        dot_config/workspaces/cloud/*) path=".config/${source_path#dot_config/}"; boundary=".config/workspaces/cloud" ;;
+        *) path=$source_path; boundary=${path%%/*} ;;
     esac
-    rm -rf -- "$path"
-    echo "removed ~/$path"
-done
+
+    # Only plain source names map directly. The spatial seed has one known rename.
+    if [[ $path == .config/workspaces/profiles/spatial/seed/dot_gitignore ]]; then
+        path=${path%/*}/.gitignore
+    else
+        case "/${path#.config/}/" in
+            */.*/*|*/dot_*/*|*/private_*/*|*/encrypted_*/*|*/executable_*/*|*/symlink_*/*) continue ;;
+        esac
+    fi
+    [[ -f "$path" && ! -L "$path" ]] || continue
+    parent=${path%/*}
+    while [[ $parent != "$path" && $parent != . ]]; do
+        [[ ! -L "$parent" ]] || continue 2
+        if [[ $parent == */* ]]; then parent=${parent%/*}; else parent=.; fi
+    done
+    [[ $(git -C "$source_dir" hash-object --no-filters -- "$PWD/$path") == "$oid" ]] || continue
+    rm -- "$path"
+    while [[ $path == "$boundary/"* ]]; do
+        path=${path%/*}
+        rmdir -- "$path" 2>/dev/null || break
+    done
+done < <(git -C "$source_dir" ls-tree -rz HEAD -- README.md setup docs scripts tests \
+    dot_config/workspaces/cloud dot_config/workspaces/profiles)
 {{ end -}}
