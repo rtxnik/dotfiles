@@ -24,6 +24,8 @@
 scripts/ci
 scripts/lib
 scripts/tests
+scripts/check.sh
+tests/egress
 
 # --------------------------------------------------------------------------
 # Repository harness (ai-agents-infra template, .copier-answers.yml)

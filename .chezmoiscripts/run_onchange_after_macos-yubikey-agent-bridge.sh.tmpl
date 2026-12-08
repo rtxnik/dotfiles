@@ -1,15 +1,9 @@
 {{- if eq .host "macos" -}}
 #!/bin/bash
 # macOS only: renders empty on other hosts so chezmoi never runs it there.
-# Reload the yubikey-agent Docker bridge LaunchAgent and restart scdaemon
-# whenever either managed file changes.
+# Reload the Docker SSH bridge whenever its plist changes.
 # plist hash: {{ include "private_Library/LaunchAgents/private_com.rtxnik.yubikey-agent-docker-bridge.plist" | sha256sum }}
-# scdaemon hash: {{ include "private_dot_gnupg/private_scdaemon.conf" | sha256sum }}
 set -euo pipefail
-
-if command -v gpgconf >/dev/null 2>&1; then
-    gpgconf --kill scdaemon 2>/dev/null || true
-fi
 
 # Format destDir via printf rather than joinPath: newer chezmoi types .chezmoi.destDir as
 # chezmoi.AbsPath, which joinPath (expecting string) rejects on apply.

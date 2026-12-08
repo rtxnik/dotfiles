@@ -8,13 +8,17 @@
 # that re-applies the mark before ACCEPT (canonical TPROXY DIVERT pattern).
 
 REPO_ROOT="${BATS_TEST_DIRNAME}/../.."
-ENTRYPOINT="${REPO_ROOT}/dot_config/workspaces/profiles/proxy/entrypoint.sh"
+ENTRYPOINT="${REPO_ROOT}/dot_config/workspaces/profiles/proxy/proxy-runtime.sh"
 
-@test "socket-match rules jump to DIVERT, never bare RETURN" {
+@test "TCP sockets use DIVERT with a mark, UDP always uses TPROXY" {
   run grep -E -- '-m socket.*-j RETURN' "${ENTRYPOINT}"
   [ "$status" -ne 0 ]
-  count=$(grep -cE -- '\-A XRAY -p (tcp|udp) -m socket --transparent -j DIVERT' "${ENTRYPOINT}")
-  [ "$count" -eq 2 ]
+  run grep -F -- '-A XRAY -p tcp -m socket --transparent -j DIVERT' "${ENTRYPOINT}"
+  [ "$status" -eq 0 ]
+  run grep -E -- '-p udp.*-m socket|-[Aj] .*udp.*-j DIVERT' "${ENTRYPOINT}"
+  [ "$status" -ne 0 ]
+  run grep -F -- '-A XRAY -p udp -j TPROXY' "${ENTRYPOINT}"
+  [ "$status" -eq 0 ]
 }
 
 @test "DIVERT chain re-applies the TPROXY fwmark before ACCEPT" {
