@@ -140,18 +140,6 @@
         "multiMode": false
       }
     },
-    "h2-tls": {
-      "network": "h2",
-      "security": "tls",
-      "tlsSettings": {
-        "serverName": "YOUR_SNI",
-        "fingerprint": "chrome"
-      },
-      "httpSettings": {
-        "host": ["YOUR_HOST"],
-        "path": "/YOUR_PATH"
-      }
-    },
     "httpupgrade-tls": {
       "network": "httpupgrade",
       "security": "tls",

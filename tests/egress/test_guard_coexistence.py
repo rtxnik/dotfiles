@@ -11,6 +11,8 @@ import sys
 import tempfile
 
 BASE = Path(__file__).resolve().parents[2] / "dot_config/workspaces/profiles/proxy"
+shared = (BASE / "guard-runtime.sh").read_text().split("# BEGIN shared firewall helpers", 1)[1].split(
+    "# END shared firewall helpers", 1)[0]
 source = (BASE / "residential-guard.sh").read_text()
 helpers = source.split("# BEGIN workstation firewall helpers", 1)[1].split(
     "# END workstation firewall helpers", 1)[0]
@@ -100,7 +102,7 @@ host_iptables() {{ cat "$STATE"; }}
 host_restore() {{ "$PYTHON" "$TEST_FILE" --fake-restore "$STATE" "$AUDIT"; }}
 ensure_family {family} {'allow' if family == 4 else 'deny'}
 '''
-    return subprocess.run(["bash", "-c", (original_helpers if old else helpers) + setup],
+    return subprocess.run(["bash", "-c", shared + (original_helpers if old else helpers) + setup],
                           env=env, text=True, capture_output=True)
 
 
