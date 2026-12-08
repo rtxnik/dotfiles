@@ -88,6 +88,17 @@ seed_home() {
   [ -f "$BATS_TEST_TMPDIR/outside/path" ]
 }
 
+@test "only the installed name of a chezmoi dotfile qualifies for cleanup" {
+  local seed="$H/.config/workspaces/profiles/spatial/seed"
+  mkdir -p "$seed"
+  git -C "$REPO_ROOT" show HEAD:dot_config/workspaces/profiles/spatial/seed/dot_gitignore > "$seed/.gitignore"
+  cp "$seed/.gitignore" "$seed/dot_gitignore"
+  cz devpod execute-template < "$SCRIPT" > "$BATS_TEST_TMPDIR/cleanup.sh"
+  WORKSPACE_PROFILE=default bash "$BATS_TEST_TMPDIR/cleanup.sh"
+  [ ! -e "$seed/.gitignore" ]
+  [ -f "$seed/dot_gitignore" ]
+}
+
 @test "on DevPod chezmoi ignores the repository files and other projects' profiles" {
   export WORKSPACE_PROFILE=spatial
   run cz devpod ignored
