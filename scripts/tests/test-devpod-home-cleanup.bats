@@ -27,15 +27,21 @@ cz() {
     --persistent-state "${BATS_TEST_TMPDIR}/state.boltdb" --no-tty "$@"
 }
 
-# A container home as applies before the ignore rules left it.
+# Only files matching tracked blobs qualify as earlier copies.
 seed_home() {
-  mkdir -p "$H/docs" "$H/scripts/core" "$H/tests" "$H/.config/workspaces/cloud" \
-    "$H/.config/workspaces/shared"
-  touch "$H/README.md" "$H/setup" "$H/.zshrc" "$H/.config/workspaces/README.md" \
-    "$H/.config/workspaces/shared/post-create.sh"
+  mkdir -p "$H/docs" "$H/scripts/core" "$H/.config/workspaces/cloud" "$H/.config/workspaces/shared"
+  git -C "$REPO_ROOT" show HEAD:README.md > "$H/README.md"
+  git -C "$REPO_ROOT" show HEAD:scripts/core/path > "$H/scripts/core/path"
+  touch "$H/setup" "$H/docs/local-notes" "$H/.config/workspaces/cloud/unknown"
+  ln -s "$H/docs" "$H/tests"
   for p in default rwctl spatial mine; do
     mkdir -p "$H/.config/workspaces/profiles/$p"
-    touch "$H/.config/workspaces/profiles/$p/Dockerfile"
+    if [[ $p == mine ]]; then
+      touch "$H/.config/workspaces/profiles/$p/Dockerfile"
+    else
+      git -C "$REPO_ROOT" show "HEAD:dot_config/workspaces/profiles/$p/Dockerfile" \
+        > "$H/.config/workspaces/profiles/$p/Dockerfile"
+    fi
   done
 }
 
@@ -55,19 +61,12 @@ seed_home() {
   export WORKSPACE_PROFILE=default
   run bash "${BATS_TEST_TMPDIR}/cleanup.sh"
   [ "$status" -eq 0 ]
-  for gone in README.md setup docs scripts tests .config/workspaces/cloud \
-    .config/workspaces/profiles/rwctl .config/workspaces/profiles/spatial; do
-    if [ -e "$H/$gone" ]; then
-      echo "still there: ~/$gone"
-      return 1
-    fi
+  for gone in README.md scripts .config/workspaces/profiles/rwctl .config/workspaces/profiles/spatial; do
+    [ ! -e "$H/$gone" ]
   done
-  for kept in .zshrc .config/workspaces/README.md .config/workspaces/shared/post-create.sh \
+  for kept in setup docs/local-notes tests .config/workspaces/cloud/unknown \
     .config/workspaces/profiles/default/Dockerfile .config/workspaces/profiles/mine/Dockerfile; do
-    if [ ! -e "$H/$kept" ]; then
-      echo "removed: ~/$kept"
-      return 1
-    fi
+    [ -e "$H/$kept" ]
   done
 }
 
@@ -78,6 +77,15 @@ seed_home() {
   run bash "${BATS_TEST_TMPDIR}/cleanup.sh"
   [ "$status" -eq 0 ]
   [ "$(ls -A "$H/.config/workspaces/profiles")" = mine ]
+}
+
+@test "cleanup preserves a matching file under a symlinked parent" {
+  mkdir -p "$H/scripts" "$BATS_TEST_TMPDIR/outside"
+  git -C "$REPO_ROOT" show HEAD:scripts/core/path > "$BATS_TEST_TMPDIR/outside/path"
+  ln -s "$BATS_TEST_TMPDIR/outside" "$H/scripts/core"
+  cz devpod execute-template < "$SCRIPT" > "$BATS_TEST_TMPDIR/cleanup.sh"
+  bash "$BATS_TEST_TMPDIR/cleanup.sh"
+  [ -f "$BATS_TEST_TMPDIR/outside/path" ]
 }
 
 @test "on DevPod chezmoi ignores the repository files and other projects' profiles" {
