@@ -1,6 +1,6 @@
 # Authorized Hosts — `rtxnik/dotfiles`
 
-This file is the **single source of truth** (per CONTEXT.md D-07) for which age public keys are authorized to decrypt secrets in this repo. The `recipients:` list in `.chezmoi.yaml.tmpl` MUST be a strict subset of the `active`-tagged rows here.
+This file is the **single source of truth** (per CONTEXT.md D-07) for which age public keys are authorized to decrypt secrets in this repo. The active recipients in `.age-recipients.yaml` must exactly match the active rows here.
 
 The invariant is enforced bidirectionally by `scripts/verify-recipients.sh` — every active row MUST appear as a recipient, and every recipient MUST appear as an active row. The CI workflow (`.github/workflows/validate.yml` `gitleaks` job) runs the script on every push and pull-request to `main`.
 
@@ -35,16 +35,27 @@ The invariant is enforced bidirectionally by `scripts/verify-recipients.sh` — 
    ```
 
 2. Append a row to the **Active Hosts** table above with the printed `age1...` pubkey, last 8 chars as fingerprint, today's ISO date, and `tag = active`. (For Phase 12 deferred-UAT: replace the existing `OPERATOR-FILL-...` row's pubkey + fingerprint and flip its tag from `pending` to `active`.)
-3. Add the same `age1...` pubkey to the `recipients:` list in `.chezmoi.yaml.tmpl`.
+3. Add the public key, name and role to `active` in `.age-recipients.yaml`.
 4. Run `bash scripts/verify-recipients.sh` locally — it MUST exit 0 before commit.
-5. On every other authorized host, run `chezmoi apply` to refresh the encryption envelope so the new host can decrypt future commits.
+5. On each encrypting host, [regenerate and verify the installed inventory](#apply-a-recipient-change-on-existing-hosts).
 
 ## How to retire a host
 
 1. Move the row from **Active Hosts** to **Retired Hosts** above; change `tag` from `active` to `retired`.
-2. Remove the corresponding pubkey from the `recipients:` list in `.chezmoi.yaml.tmpl`.
+2. Remove the corresponding entry from `active` in `.age-recipients.yaml`.
 3. Run `bash scripts/verify-recipients.sh` — must exit 0.
 4. **Important per CONTEXT.md D-08:** existing commits encrypted while the retired key was active remain decryptable by anyone holding that private key + a clone of the repo. If the retired host's private key is compromised, **rotate the underlying secret** (do NOT rewrite git history — see `docs/SECURITY-INCIDENTS.md`).
+
+5. On each encrypting host, [regenerate and verify the installed inventory](#apply-a-recipient-change-on-existing-hosts).
+
+## Apply a recipient change on existing hosts
+
+After the inventory change merges, run these commands on every host that encrypts files, before encrypting again. The init step regenerates the local age configuration from the new inventory.
+
+```bash
+chezmoi update --init --apply
+(cd "$(chezmoi source-path)" && bash scripts/verify-recipients.sh --installed)
+```
 
 ## How the iPhone host is handled
 

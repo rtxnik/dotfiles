@@ -48,12 +48,18 @@ jobs:
 
       - name: Install chezmoi
         run: |
-          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b /usr/local/bin
+          curl --proto '=https' --proto-redir '=https' -fsSL https://get.chezmoi.io -o "$RUNNER_TEMP/install-chezmoi"
+          sh "$RUNNER_TEMP/install-chezmoi" -b /usr/local/bin
 
       - name: chezmoi apply --dry-run
         run: |
-          chezmoi init --source "$PWD"
-          chezmoi apply --dry-run --source "$PWD" || true
+          for host in linux-other devpod; do
+            export HOME="$RUNNER_TEMP/chezmoi-$host"
+            mkdir -p "$HOME"
+            if [[ $host == devpod ]]; then export DEVPOD=1 WORKSPACE_PROFILE=default; fi
+            chezmoi init --no-tty --source "$PWD"
+            chezmoi apply --dry-run --no-tty --source "$PWD"
+          done
 
   gitleaks:
     name: gitleaks scan + recipient verify
