@@ -34,9 +34,9 @@ ws start workflow-meta
 ws ssh workflow-meta
 ```
 
-On first start, the post-create hook clones all four repositories into
-`~/projects/` and checks out the working branch. Subsequent starts skip
-already-cloned repos and preserve local changes.
+On first start the hook creates an empty `~/projects/` directory if needed.
+Clone the repositories you need into the host-mounted workspace folder so
+unpushed changes survive a container rebuild.
 
 ## Architecture Detection
 

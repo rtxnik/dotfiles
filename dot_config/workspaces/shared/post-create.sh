@@ -54,7 +54,30 @@ if ! command -v chezmoi &>/dev/null; then
     log "Installing chezmoi"
     install_chezmoi
 fi
+workspace_mise="$PWD/.devcontainer/mise.toml"
+mise_dir="$HOME/.config/mise"
+global_config="$mise_dir/config.toml"
+profile_config="$mise_dir/config.local.toml"
+profile_snapshot="${setup_state%/*}/profile-mise.toml"
 source_dir=$(chezmoi source-path)
+# Old versions wrote the merged profile over the chezmoi target. Restore only
+# a recognized merge, keeping a private copy (including any local comments).
+base_config="$source_dir/dot_config/mise/config.toml"
+if [[ -f "$base_config" && -f "$workspace_mise" && -f "$global_config" &&
+      ! -L "$global_config" ]] && ! cmp -s "$base_config" "$global_config"; then
+    legacy_merge=$(WS_BASE="$base_config" WS_PROFILE="$workspace_mise" WS_GLOBAL="$global_config" \
+        chezmoi execute-template '
+        {{- $base := output "cat" (env "WS_BASE") | fromToml -}}
+        {{- $profile := output "cat" (env "WS_PROFILE") | fromToml -}}
+        {{- $installed := output "cat" (env "WS_GLOBAL") | fromToml -}}
+        {{- deepEqual (mustMergeOverwrite $base $profile) $installed -}}')
+    if [[ "$legacy_merge" == true ]]; then
+        backup=$(mktemp "$mise_dir/config.toml.pre-workspace.XXXXXX")
+        cat "$global_config" >"$backup"
+        log "Saved previous merged mise config to $backup"
+        chezmoi apply --force "$global_config"
+    fi
+fi
 if [[ -e "$source_dir/.git" ]]; then
     log "Updating dotfiles"
     chezmoi update --apply
@@ -73,93 +96,26 @@ if [[ ! -d "$HOME/.zsh/pure" ]]; then
     git clone --depth=1 https://github.com/sindresorhus/pure.git "$HOME/.zsh/pure"
 fi
 
-WORKSPACE_MISE="$PWD/.devcontainer/mise.toml"
-
-if [[ -f "$WORKSPACE_MISE" ]]; then
-    log "Merging mise configs (global + workspace)"
-    mise trust "$HOME/.config/mise/config.toml" 2>/dev/null || true
-    mise trust "$WORKSPACE_MISE"
-    
-    global_config="$HOME/.config/mise/config.toml"
-    merged=$(awk '
-    # Pass 1: read profile (workspace) mise.toml — store section->key->line
-    NR == FNR {
-        if ($0 ~ /^\[/) {
-            p_sec = $0
-            if (!(p_sec in p_order)) {
-                p_order[p_sec] = ++p_count
-            }
-        } else if ($0 ~ /^[[:space:]]*$/ || $0 ~ /^[[:space:]]*#/) {
-            next
-        } else if (p_sec != "") {
-            key = $0
-            sub(/[[:space:]]*=.*/, "", key)
-            p_data[p_sec, key] = $0
-            if (!((p_sec, key) in p_key_order)) {
-                p_keys[p_sec] = p_keys[p_sec] (p_keys[p_sec] ? "\n" : "") key
-                p_key_order[p_sec, key] = 1
-            }
-        }
-        next
-    }
-
-    # Pass 2: read global config — replace matching keys in correct section
-    {
-        if ($0 ~ /^\[/) {
-            # Flush remaining profile keys for previous section
-            if (g_sec != "" && g_sec in p_keys) {
-                n = split(p_keys[g_sec], arr, "\n")
-                for (i = 1; i <= n; i++) {
-                    if (!((g_sec, arr[i]) in emitted)) {
-                        print p_data[g_sec, arr[i]]
-                    }
-                }
-                delete p_order[g_sec]
-            }
-            g_sec = $0
-            print
-            next
-        }
-
-        if (g_sec != "" && $0 !~ /^[[:space:]]*$/ && $0 !~ /^[[:space:]]*#/) {
-            key = $0
-            sub(/[[:space:]]*=.*/, "", key)
-            if ((g_sec, key) in p_data) {
-                print p_data[g_sec, key]
-                emitted[g_sec, key] = 1
-                next
-            }
-        }
-        print
-    }
-
-    END {
-        # Flush remaining profile keys for last global section
-        if (g_sec != "" && g_sec in p_keys) {
-            n = split(p_keys[g_sec], arr, "\n")
-            for (i = 1; i <= n; i++) {
-                if (!((g_sec, arr[i]) in emitted)) {
-                    print p_data[g_sec, arr[i]]
-                }
-            }
-            delete p_order[g_sec]
-        }
-        # Append sections that only exist in the profile
-        for (sec in p_order) {
-            printf "\n%s\n", sec
-            n = split(p_keys[sec], arr, "\n")
-            for (i = 1; i <= n; i++) {
-                print p_data[sec, arr[i]]
-            }
-        }
-    }
-    ' "$WORKSPACE_MISE" "$global_config")
-
-    printf '%s\n' "$merged" > "$global_config.tmp"
-    mv "$global_config.tmp" "$global_config"
-
-    mise install --yes || true
+if [[ -f "$workspace_mise" ]]; then
+    if [[ ( -e "$profile_config" || -L "$profile_config" ) &&
+          $(readlink -- "$profile_config") != "$profile_snapshot" ]]; then
+        log "Move your existing $profile_config before linking the workspace profile"
+        exit 1
+    fi
+    mkdir -p "$mise_dir" "${profile_snapshot%/*}"
+    # Later edits to the project must not change a global config until setup runs again.
+    snapshot_tmp=$(mktemp "${profile_snapshot}.XXXXXX")
+    trap 'rm -f -- "$snapshot_tmp"' EXIT
+    cp -- "$workspace_mise" "$snapshot_tmp"
+    mv -- "$snapshot_tmp" "$profile_snapshot"
+    if [[ ! -L "$profile_config" ]]; then
+        ln -s -- "$profile_snapshot" "$profile_config"
+    fi
+    mise trust "$profile_config"
+elif [[ -L "$profile_config" && "$(readlink -- "$profile_config")" == "$profile_snapshot" ]]; then
+    rm -- "$profile_config"
 fi
+mise install --yes
 
 # Run profile-specific post-create script if available.
 if [[ -n "${WORKSPACE_PROFILE:-}" ]]; then

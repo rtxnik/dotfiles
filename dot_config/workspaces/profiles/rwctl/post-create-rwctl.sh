@@ -44,10 +44,13 @@ sync_checkout() {
         return 0
     fi
 
-    local origin
+    local origin expected slug
     origin="$(git -C "$CHECKOUT" remote get-url origin 2>/dev/null || true)"
-    case "$origin" in
-    *"$REPO_SLUG" | *"$REPO_SLUG".git | *"$REPO_SLUG"/) : ;;
+    origin=${origin%/}
+    expected=${REPO_SSH%/}
+    slug=${REPO_SLUG%.git}
+    case "${origin%.git}" in
+    "${expected%.git}" | "https://github.com/$slug" | "git@github.com:$slug" | "ssh://git@github.com/$slug") : ;;
     *)
         log "WARNING: $CHECKOUT has origin '$origin', expected $REPO_SLUG — leaving it untouched"
         return 1
@@ -55,7 +58,7 @@ sync_checkout() {
     esac
 
     log "Refreshing $CHECKOUT"
-    if ! git -C "$CHECKOUT" fetch --all --prune --quiet 2>/dev/null; then
+    if ! git -C "$CHECKOUT" fetch --prune --quiet origin 2>/dev/null; then
         log "fetch failed — offline or unauthenticated; the checkout is unchanged"
         return 1
     fi
@@ -72,9 +75,18 @@ sync_checkout() {
             return 0
         fi
         log "adopting the remote default branch '$default_branch'"
-        git -C "$CHECKOUT" switch -C "$default_branch" --track "origin/$default_branch" --quiet 2>/dev/null || true
+        git -C "$CHECKOUT" switch -C "$default_branch" --track "origin/$default_branch" --quiet 2>/dev/null || return 1
+        return 0
     fi
-    git -C "$CHECKOUT" pull --ff-only --quiet 2>/dev/null ||
+    local branch
+    branch=$(git -C "$CHECKOUT" symbolic-ref --quiet HEAD) || return 0
+    branch=${branch#refs/heads/}
+    if [[ $(git -C "$CHECKOUT" config --get "branch.$branch.remote") != origin ]]; then
+        log "branch $branch does not track origin — leaving it unchanged"
+        return 0
+    fi
+    # FETCH_HEAD includes the configured upstream even in a single-branch clone.
+    git -C "$CHECKOUT" merge --ff-only --quiet FETCH_HEAD 2>/dev/null ||
         log "not fast-forwardable — the branch diverged; resolve by hand"
 }
 

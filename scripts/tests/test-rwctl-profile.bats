@@ -183,6 +183,8 @@ teardown() {
   setup_rwctl_fixture
   run run_bootstrap
   [ "$status" -eq 0 ]
+  # A same-name tag must not change the branch name used to find its upstream.
+  git -C "$WSDIR/rwctl" tag main
   # A later push to the remote must reach the existing checkout on re-run.
   echo "second" > "$SEED/LATER.md"
   git -C "$SEED" add LATER.md
@@ -191,6 +193,20 @@ teardown() {
   run run_bootstrap
   [ "$status" -eq 0 ]
   test -f "$WSDIR/rwctl/LATER.md"
+}
+
+@test "rwctl_refresh_follows_a_branch_outside_the_single_branch_fetch_refspec" {
+  setup_rwctl_fixture
+  checkout="$WSDIR/rwctl"
+  git clone --quiet --single-branch "$REMOTE" "$checkout"
+  git -C "$checkout" switch --quiet -c feature
+  git -C "$checkout" push --quiet --set-upstream origin feature
+  git -C "$SEED" switch --quiet -c feature
+  git -C "$SEED" commit --quiet --allow-empty -m advance
+  git -C "$SEED" push --quiet origin feature
+  run run_bootstrap
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$checkout" rev-parse HEAD)" = "$(git -C "$SEED" rev-parse HEAD)" ]
 }
 
 @test "rwctl_bootstrap_leaves_a_foreign_worktree_untouched" {
@@ -211,6 +227,25 @@ teardown() {
   # The recovery hint must not be printed either — it would tell the operator
   # to `git pull` inside a repository this script does not own.
   [[ "$bootstrap_output" != *"git -C $WSDIR/rwctl pull"* ]]
+}
+
+@test "rwctl_refresh_preserves_a_foreign_upstream_and_a_detached_head" {
+  setup_rwctl_fixture
+  run_bootstrap
+  checkout="$WSDIR/rwctl"
+  git -C "$checkout" remote add mirror "$REMOTE"
+  git -C "$checkout" config branch.main.remote mirror
+  original=$(git -C "$checkout" rev-parse HEAD)
+  git -C "$SEED" commit --quiet --allow-empty -m advance
+  git -C "$SEED" push --quiet origin main
+  run run_bootstrap
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"does not track origin"* ]]
+  [ "$(git -C "$checkout" rev-parse HEAD)" = "$original" ]
+  git -C "$checkout" switch --quiet --detach
+  run run_bootstrap
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$checkout" rev-parse HEAD)" = "$original" ]
 }
 
 @test "rwctl_bootstrap_treats_a_slug_prefixed_foreign_origin_as_foreign" {
@@ -253,6 +288,21 @@ teardown() {
   [ "$output" = "$MIRROR" ]
   [ ! -e "$FIXTURE/links/rwctl" ]
   [[ "$bootstrap_output" != *"git -C $WSDIR/rwctl pull"* ]]
+}
+
+@test "rwctl_bootstrap_checks_the_host_and_full_repository_path_before_refresh" {
+  setup_rwctl_fixture
+  mkdir -p "$WSDIR/rwctl"
+  git init --quiet "$WSDIR/rwctl"
+  git -C "$WSDIR/rwctl" remote add origin https://example.invalid/rtxnik/rwctl.git
+  for origin in https://example.invalid/rtxnik/rwctl.git https://github.com/other/rtxnik/rwctl.git; do
+    git -C "$WSDIR/rwctl" remote set-url origin "$origin"
+    run env GIT_ALLOW_PROTOCOL=file RWCTL_CHECKOUT_ROOT="$WSDIR" RWCTL_LINK_DIR="$FIXTURE/links" \
+            RWCTL_SKIP_TOOLCHAIN=1 bash "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"expected rtxnik/rwctl — leaving it untouched"* ]]
+    [ ! -e "$FIXTURE/links/rwctl" ]
+  done
 }
 
 @test "rwctl_bootstrap_recovers_a_workspace_created_before_the_first_push" {
