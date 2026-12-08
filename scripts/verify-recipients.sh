@@ -90,7 +90,7 @@ case "${1:-}" in
   --installed)
     # Check the effective settings on the host that will encrypt new files.
     installed=$(chezmoi dump-config --format json | yq -p=json -r -e '
-      select(.encryption == "age" and .age.symmetric != true and
+      select(.encryption == "age" and .age.symmetric != true and .age.passphrase != true and
         (.age.recipientsFile // "") == "" and (.age.recipientsFiles | length) == 0 and
         (.age.args | length) == 0) |
       [.age.recipient, .age.recipients[]] | .[] | select(. != null and . != "")
