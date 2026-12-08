@@ -25,46 +25,7 @@ readonly V6_INPUT=${CHAIN_PREFIX}_V6I
 readonly POLL_SECONDS=4
 readonly FIREWALL_LOCK=/guard-lock/firewall.lock
 
-if [[ ${1:-} == --health ]]; then
-    [[ -s $READY_FILE ]] || exit 1
-    ready_at=$(<"$READY_FILE")
-    [[ $ready_at =~ ^[0-9]{1,12}$ ]] || exit 1
-    now=$(date +%s)
-    (( now >= ready_at && now - ready_at <= 30 ))
-    exit $?
-fi
-
-log() { printf '%s guard: %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
-fail_ready() { rm -f -- "$READY_FILE"; }
-api_get() {
-    curl --disable --noproxy '*' --unix-socket "$SOCKET" --connect-timeout 2 \
-        --max-time 8 --fail --silent --show-error "$API$1"
-}
-api_post() {
-    curl --disable --noproxy '*' --unix-socket "$SOCKET" --connect-timeout 2 \
-        --max-time 10 --fail --silent --show-error -H 'Content-Type: application/json' \
-        --data-binary "$2" "$API$1"
-}
-host_iptables() { nsenter --target 1 --net -- "$1" -w 5 "${@:2}"; }
-host_restore() { nsenter --target 1 --net -- "$1" -w 5 --noflush; }
-
 # BEGIN workstation firewall helpers
-# Print only the rules in a chain; -S output contains no counters.
-chain_rules() {
-    local chain=$1 line
-    while IFS= read -r line; do
-        [[ $line == "-A $chain "* ]] && printf '%s\n' "$line"
-    done
-    return 0
-}
-
-# Hooks carry our unique comment. Never delete or rewrite another owner's rule.
-owned_hook() {
-    # Match the complete rule we install, including either iptables rendering
-    # of a safe comment. A tag substring is not proof of ownership.
-    [[ $1 == "-A $2 -m comment --comment $TAG -j $3" ||
-       $1 == "-A $2 -m comment --comment \"$TAG\" -j $3" ]]
-}
 hook_is_first_and_unique() {
     local chain=$1 target=$2 first='' count=0 line
     while IFS= read -r line; do

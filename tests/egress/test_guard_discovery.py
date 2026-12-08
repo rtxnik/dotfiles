@@ -138,10 +138,46 @@ fi
 printf 'PASS: %s discovery fixtures, atomic inventory, per-target failure isolation, critical network rejection\n' "$count"
 '''
 
+# Restore the real Docker GET and gate code after the isolated discovery cases.
+api = source[source.index("api_get() {"):source.index("api_post() {")]
+gate = source[source.index("set_proxy_gate() {"):source.index("# END managed Docker exec")]
+gate_cases = r'''
+NETWORK_OK=1
+SOCKET=unused
+API=http://localhost
+PROXY_COMPONENT=primary-proxy
+curl() {
+    case $reply in
+        missing) printf '{}\n404' ;;
+        timeout) return 28 ;;
+        error) printf '{}\n503' ;;
+        malformed) printf '{}\n200' ;;
+        running) printf '{"Id":"%064d","Name":"/dev-proxy","State":{"Running":true},"Config":{"Labels":{"ws.egress.contract":"1","ws.egress.component":"primary-proxy"}}}\n200' 1 ;;
+    esac
+}
+run_docker_exec() {
+    [[ $(jq -c '.Cmd' <<<"$2") == '["/entrypoint.sh","--guard","allow"]' ]] || return 1
+    sent=true
+}
+for reply in missing running timeout error malformed; do
+    sent=false
+    rm -f "$READY_FILE"
+    if cycle; then
+        [[ $reply == missing || $reply == running ]]
+        [[ -s $READY_FILE ]]
+    else
+        [[ $reply == timeout || $reply == error || $reply == malformed ]]
+        [[ ! -e $READY_FILE ]]
+    fi
+    if [[ $reply == running ]]; then "$sent"; else ! "$sent" || exit 1; fi
+done
+printf 'PASS: guard startup before proxy creation, running proxy, failed and malformed inspect responses\n'
+'''
+
 with tempfile.TemporaryDirectory(prefix="guard-discovery-") as temporary:
     root = pathlib.Path(temporary)
     for index, fixture in enumerate(cases):
         (root / f"case{index:02}.json").write_text(json.dumps(copy.deepcopy(fixture)))
     environment = dict(os.environ, TEST_DIR=temporary, TEST_NETWORK=NETWORK)
-    subprocess.run(["bash", "-c", helpers + "\n" + cycle + "\n" + shell],
+    subprocess.run(["bash", "-c", "\n".join([helpers, cycle, shell, api, gate, gate_cases])],
                    check=True, env=environment)

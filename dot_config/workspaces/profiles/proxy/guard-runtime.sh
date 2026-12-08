@@ -1,6 +1,54 @@
 # shellcheck shell=bash
 # Shared guard runtime. The two entrypoints supply stack constants and hooks.
 
+if [[ ${1:-} == --health ]]; then
+    [[ -s $READY_FILE ]] || exit 1
+    ready_at=$(<"$READY_FILE")
+    [[ $ready_at =~ ^[0-9]{1,12}$ ]] || exit 1
+    now=$(date +%s)
+    (( now >= ready_at && now - ready_at <= 30 ))
+    exit $?
+fi
+
+log() { printf '%s guard: %s\n' "$(date -u +%FT%TZ)" "$*" >&2; }
+fail_ready() { rm -f -- "$READY_FILE"; }
+api_get() {
+    local response
+    response=$(curl --disable --noproxy '*' --unix-socket "$SOCKET" --connect-timeout 2 \
+        --max-time 8 --silent --show-error --write-out '\n%{http_code}' "$API$1") || return 1
+    case ${response##*$'\n'} in
+        200) printf '%s' "${response%$'\n'*}" ;;
+        404) return 4 ;;
+        *) return 1 ;;
+    esac
+}
+api_post() {
+    curl --disable --noproxy '*' --unix-socket "$SOCKET" --connect-timeout 2 \
+        --max-time 10 --fail --silent --show-error -H 'Content-Type: application/json' \
+        --data-binary "$2" "$API$1"
+}
+host_iptables() { nsenter --target 1 --net -- "$1" -w 5 "${@:2}"; }
+host_restore() { nsenter --target 1 --net -- "$1" -w 5 --noflush; }
+
+# BEGIN shared firewall helpers
+# Print only the rules in a chain; -S output contains no counters.
+chain_rules() {
+    local chain=$1 line
+    while IFS= read -r line; do
+        [[ $line == "-A $chain "* ]] && printf '%s\n' "$line"
+    done
+    return 0
+}
+
+# Hooks carry our unique comment. Never delete or rewrite another owner's rule.
+owned_hook() {
+    # Match the complete rule we install, including either iptables rendering
+    # of a safe comment. A tag substring is not proof of ownership.
+    [[ $1 == "-A $2 -m comment --comment $TAG -j $3" ||
+       $1 == "-A $2 -m comment --comment \"$TAG\" -j $3" ]]
+}
+# END shared firewall helpers
+
 firewall() (
     exec 9>"$FIREWALL_LOCK"
     flock -x -w 10 9 && ensure_family "$@"
@@ -268,10 +316,12 @@ run_docker_exec() {
 
 set_proxy_gate() {
     local mode=$1 source id request
-    if ! source=$(api_get "/containers/$PROXY_CONTAINER/json" 2>/dev/null); then
-        # The primary guard also provides anchors on a residential-only host.
-        return 0
-    fi
+    source=$(api_get "/containers/$PROXY_CONTAINER/json") || {
+        # ws waits for healthy guards before it creates either proxy. The
+        # primary guard can also remain as an anchor on a residential-only host.
+        [[ $? == 4 ]] && return 0
+        return 1
+    }
     if jq -e '.State.Running == false' <<<"$source" >/dev/null; then return 0; fi
     id=$(jq -er --arg name "/$PROXY_CONTAINER" --arg component "$PROXY_COMPONENT" '
         select(.Name == $name and .State.Running == true and
