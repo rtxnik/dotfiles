@@ -80,7 +80,7 @@ container comes up with the correct image, no symlink, no seed, no self-check, a
 
 The symptom is precise: the container-create log contains **no `[spatial]` lines at all**. Recover by
 re-creating the workspace with network, or by running
-`sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply https://github.com/rtxnik/dotfiles.git`
+`sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply --branch stable https://github.com/rtxnik/dotfiles.git`
 inside the container and then
 `bash ~/.config/workspaces/profiles/spatial/post-create-spatial.sh` from the workspace folder.
 

@@ -46,7 +46,7 @@ case "$1" in
         [ "$2" = --force ] && [ "$3" = "$HOME/.config/mise/config.toml" ] || exit 99
         cp "$TEST_SOURCE/dot_config/mise/config.toml" "$3" ;;
     init|update)
-        printf '%s\\n' "$1" >>"$TEST_CALLS"
+        printf '%s\\n' "$*" >>"$TEST_CALLS"
         [ "$TEST_CASE" != "apply" ] || exit 61
         [ "$TEST_CASE" = "missing" ] && exit 0
         if [ "$TEST_CASE" = custom ]; then exit 62; fi
@@ -118,7 +118,7 @@ esac''',
 
 
 if __name__ == "__main__":
-    run_case("fresh", True, "init")
+    run_case("fresh", True, "init --apply --branch stable https://github.com/rtxnik/dotfiles.git")
     run_case("existing", True, "update")
     run_case("download", False, "curl")
     run_case("apply", False, "update")

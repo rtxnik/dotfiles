@@ -83,7 +83,7 @@ if [[ -e "$source_dir/.git" ]]; then
     chezmoi update --apply
 else
     log "Applying dotfiles"
-    chezmoi init --apply https://github.com/rtxnik/dotfiles.git
+    chezmoi init --apply --branch stable https://github.com/rtxnik/dotfiles.git
 fi
 if [[ ! -r "$HOME/.zshenv" || ! -x "$HOME/.local/bin/devpod-ssh-agent" ]]; then
     log "Dotfiles setup did not install .zshenv and the executable devpod-ssh-agent"
