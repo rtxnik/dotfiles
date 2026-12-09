@@ -106,8 +106,9 @@ mkdir -p profiles/myprofile
 The `WORKSPACE_PROFILE` env var identifies the profile in `ws list` output. `MISE_DATA_DIR` keeps
 mise on its real installs when a command runs with another `HOME`; without it, the mise shims
 under a fake `HOME` recurse through the `go` shim until the container runs out of processes.
-`--pids-limit=8192` caps any runaway command: it gets `fork: Resource temporarily unavailable`
-and the Docker VM stays up.
+`--pids-limit=8192` caps the container's task count: a fork bomb gets
+`fork: Resource temporarily unavailable` instead of filling the Docker VM with processes. It does
+not cap memory.
 
 ### Step 3: Create `Dockerfile`
 

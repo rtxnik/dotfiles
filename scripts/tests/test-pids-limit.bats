@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Every workspace container is capped at 8192 processes: a runaway command then
 # fails with "fork: Resource temporarily unavailable" inside its container
-# instead of taking the whole Docker VM down.
+# instead of filling the Docker VM with processes. Memory is not capped.
 
 REPO_ROOT="${BATS_TEST_DIRNAME}/../.."
 

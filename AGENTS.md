@@ -35,4 +35,5 @@ The owner's dotfiles, managed with chezmoi: shell, editors and the DevPod worksp
 
 - Add one line per surprise that the code does not show. Delete lines that stop being true.
 - A mise shim run with another `HOME` and no `MISE_DATA_DIR` (a container built before the pin,
-  `env -i`) recurses through the `go` shim into a fork bomb: there call `mise which <tool>` or `mise x`.
+  `env -i`) recurses through the `go` shim into a fork bomb: resolve the tool with `mise which <tool>`
+  before changing `HOME`, or set `MISE_DATA_DIR=/home/vscode/.local/share/mise` in that command.
