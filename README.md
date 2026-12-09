@@ -18,7 +18,9 @@ Every machine applies the branch `stable`, which moves only with a release:
 a change merged into `main` reaches no machine before the owner releases it
 ([changes/README.md](changes/README.md)). A machine set up from `main` switches
 its chezmoi source to `stable` on its next `chezmoi update`, if that checkout
-has no local changes; otherwise it prints the command to run.
+is clean and pushed, and applies `stable` from the update after that. Otherwise,
+such as with local changes, commits not on `origin`, or no network, it stays as
+it is and prints the command to run.
 
 ## What's Included
 

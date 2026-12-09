@@ -1,15 +1,18 @@
 #!/usr/bin/env bats
 # Every machine applies stable, which moves only with the owner's release. On
-# its next apply, a machine whose chezmoi source is a clean checkout of main
-# switches it to stable; any other state stays as it is, with a note. A source
-# outside the default path, such as this repository in a test, is left alone.
-# Needs chezmoi; skipped without it.
+# its next apply, a machine whose chezmoi source is a clean, pushed checkout of
+# main switches it to stable; any other state stays as it is, with a note. A
+# source outside the default path, such as this repository in a test, is left
+# alone. Needs chezmoi; skipped without it.
 
 REPO_ROOT="${BATS_TEST_DIRNAME}/../.."
 SCRIPT="${REPO_ROOT}/.chezmoiscripts/run_after_follow-stable.sh.tmpl"
 
 setup() {
   command -v chezmoi >/dev/null 2>&1 || skip "chezmoi not on PATH"
+  # Pin mise to the real installs before HOME changes: a mise shim under a fake
+  # HOME finds no tools and recurses into a fork bomb (AGENTS.md, Gotchas).
+  export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
   export HOME="${BATS_TEST_TMPDIR}/home"
   export GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com \
     GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
@@ -35,10 +38,19 @@ follow() {
   bash "${BATS_TEST_TMPDIR}/follow.sh"
 }
 
+head_of() { git -C "$source_dir" rev-parse --abbrev-ref HEAD; }
+
+# stays <reason> : the source stayed on its branch and the note names the reason.
+stays() {
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"$1"* ]]
+  [[ "$output" == *"switch stable"* ]]
+}
+
 @test "a clean checkout of main switches to stable and tracks it" {
   run follow
   [ "$status" -eq 0 ]
-  [ "$(git -C "$source_dir" rev-parse --abbrev-ref HEAD)" = stable ]
+  [ "$(head_of)" = stable ]
   [ "$(git -C "$source_dir" rev-parse --abbrev-ref '@{upstream}')" = origin/stable ]
   [ "$(git -C "$source_dir" log -1 --format=%s)" = released ]
 }
@@ -48,21 +60,56 @@ follow() {
   run follow
   [ "$status" -eq 0 ]
   [ -z "$output" ]
-  [ "$(git -C "$source_dir" rev-parse --abbrev-ref HEAD)" = stable ]
+  [ "$(head_of)" = stable ]
 }
 
-@test "local changes or another branch stay, with the command to switch" {
+@test "local changes stay, with the command to switch" {
   touch "$source_dir/draft"
   run follow
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"git -C"*"switch stable"* ]]
-  [ "$(git -C "$source_dir" rev-parse --abbrev-ref HEAD)" = main ]
-  rm "$source_dir/draft"
+  stays "has local changes"
+  [ "$(head_of)" = main ]
+}
+
+@test "another branch stays, with the command to switch" {
   git -C "$source_dir" switch -q -c topic
   run follow
+  stays "is on topic, not main"
+  [ "$(head_of)" = topic ]
+}
+
+@test "commits on main that origin does not have stay" {
+  git -C "$source_dir" commit -q --allow-empty -m local
+  run follow
+  stays "has commits on main that origin does not have"
+  [ "$(head_of)" = main ]
+}
+
+@test "a local stable behind origin moves to origin/stable and tracks it" {
+  git -C "$source_dir" branch -q --no-track stable origin/stable
+  git -C "$origin" switch -q stable
+  git -C "$origin" commit -q --allow-empty -m released-again
+  run follow
   [ "$status" -eq 0 ]
-  [[ "$output" == *"switch stable"* ]]
-  [ "$(git -C "$source_dir" rev-parse --abbrev-ref HEAD)" = topic ]
+  [ "$(head_of)" = stable ]
+  [ "$(git -C "$source_dir" log -1 --format=%s)" = released-again ]
+  [ "$(git -C "$source_dir" rev-parse --abbrev-ref '@{upstream}')" = origin/stable ]
+}
+
+@test "a local stable with its own commits stays" {
+  git -C "$source_dir" switch -q -c stable origin/stable
+  git -C "$source_dir" commit -q --allow-empty -m mine
+  git -C "$source_dir" switch -q main
+  run follow
+  stays "local stable branch with commits"
+  [ "$(head_of)" = main ]
+  [ "$(git -C "$source_dir" log -1 --format=%s stable)" = mine ]
+}
+
+@test "an unreachable origin leaves the apply successful" {
+  git -C "$source_dir" remote set-url origin "${BATS_TEST_TMPDIR}/gone"
+  run follow
+  stays "could not fetch origin"
+  [ "$(head_of)" = main ]
 }
 
 @test "a source outside the default path renders no script" {

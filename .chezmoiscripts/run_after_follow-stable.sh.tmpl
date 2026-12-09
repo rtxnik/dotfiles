@@ -1,29 +1,41 @@
 {{- /* Every machine applies stable, which moves only with the owner's merge of a
        release (changes/README.md): a merge into main reaches no machine before
-       its release. A source that is a clean checkout of main switches to
-       stable on its next apply; any other state is the owner's, so it stays,
-       with the command. Only chezmoi's default source: a checkout elsewhere,
-       such as this repository in CI or a test, is not a machine's source. */ -}}
+       its release. A source that is a clean, pushed checkout of main switches
+       to stable on its next apply; any other state is the owner's work, so the
+       source stays as it is and the script prints why and how to switch. Only
+       chezmoi's default source: a checkout elsewhere, such as this repository
+       in CI or a test, is not a machine's source. */ -}}
 {{- if eq .chezmoi.sourceDir (joinPath .chezmoi.homeDir ".local/share/chezmoi") -}}
 #!/bin/bash
 set -euo pipefail
 
 source_dir={{ .chezmoi.sourceDir | quote }}
 [[ -e $source_dir/.git ]] || exit 0
-branch=$(git -C "$source_dir" symbolic-ref --quiet --short HEAD || true)
-[[ $branch != stable ]] || exit 0
-if [[ $branch != main || -n $(git -C "$source_dir" status --porcelain) ]]; then
-    printf 'dotfiles: %s is on %s or has local changes, so it does not follow the releases yet.\n' \
-        "$source_dir" "${branch:-no branch}" >&2
-    printf 'Once it is clean: git -C %q fetch origin stable && git -C %q switch stable\n' \
+cd -- "$source_dir"
+
+# stay <reason>: leave the source as it is and say how to switch once it is ready.
+stay() {
+    printf 'WARN: dotfiles: %s %s, so it stays and does not follow the releases yet.\n' \
+        "$source_dir" "$1" >&2
+    printf 'To follow them: git -C %q fetch origin stable && git -C %q switch stable\n' \
         "$source_dir" "$source_dir" >&2
     exit 0
+}
+
+branch=$(git symbolic-ref --quiet --short HEAD || true)
+[[ $branch != stable ]] || exit 0
+[[ $branch == main ]] || stay "is on ${branch:-a detached HEAD}, not main"
+[[ -z $(git status --porcelain) ]] || stay "has local changes"
+# Offline, the apply itself has succeeded: switch on a later one.
+git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main \
+    +refs/heads/stable:refs/remotes/origin/stable 2>/dev/null ||
+    stay "could not fetch origin"
+[[ -z $(git rev-list origin/main..main) ]] || stay "has commits on main that origin does not have"
+if git show-ref --verify --quiet refs/heads/stable; then
+    git merge-base --is-ancestor stable origin/stable ||
+        stay "has a local stable branch with commits that origin/stable does not have"
 fi
-git -C "$source_dir" fetch --quiet origin +refs/heads/stable:refs/remotes/origin/stable
-if git -C "$source_dir" show-ref --verify --quiet refs/heads/stable; then
-    git -C "$source_dir" switch --quiet stable
-else
-    git -C "$source_dir" switch --quiet --track origin/stable
-fi
-printf 'dotfiles: %s now follows stable, the released dotfiles.\n' "$source_dir" >&2
+git switch --quiet --force-create stable --track origin/stable
+printf 'dotfiles: %s now follows stable, the released dotfiles; the next chezmoi update applies it.\n' \
+    "$source_dir" >&2
 {{ end -}}
