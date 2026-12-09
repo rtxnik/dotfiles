@@ -107,7 +107,7 @@ The `WORKSPACE_PROFILE` env var identifies the profile in `ws list` output. `MIS
 mise on its real installs when a command runs with another `HOME`; without it, the mise shims
 under a fake `HOME` recurse through the `go` shim until the container runs out of processes.
 `--pids-limit=8192` caps any runaway command: it gets `fork: Resource temporarily unavailable`
-and the Docker VM stays up. A busy container peaks around 1,840 tasks.
+and the Docker VM stays up.
 
 ### Step 3: Create `Dockerfile`
 

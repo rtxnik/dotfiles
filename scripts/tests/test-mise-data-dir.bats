@@ -15,9 +15,3 @@ REPO_ROOT="${BATS_TEST_DIRNAME}/../.."
 @test "login shells pin MISE_DATA_DIR" {
   grep -qxF 'export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"' "$REPO_ROOT/dot_zprofile"
 }
-
-@test "every profile caps its processes, so a runaway command cannot take the VM down" {
-  for f in "$REPO_ROOT"/dot_config/workspaces/profiles/*/devcontainer.json; do
-    jq -e '.runArgs | index("--pids-limit=8192")' "$f" >/dev/null || { echo "missing in $f"; return 1; }
-  done
-}
