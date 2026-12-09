@@ -16,8 +16,8 @@ permissions:
 
 jobs:
   start:
-    # Only this job starts a workflow; scripts/ci/validate-workflow-security.sh of dotfiles allows
-    # no write permission at the top level.
+    # This repository's scripts/ci/validate-workflow-security.sh allows no write permission at
+    # the top level: the job that starts the release job gets it.
     permissions:
       actions: write
       contents: read
