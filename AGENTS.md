@@ -34,3 +34,5 @@ The owner's dotfiles, managed with chezmoi: shell, editors and the DevPod worksp
 ## Gotchas
 
 - Add one line per surprise that the code does not show. Delete lines that stop being true.
+- A mise shim run with another `HOME` recurses through the `go` shim into a fork bomb: in fake-HOME
+  tests and experiments call `mise which <tool>` or `mise x`, never the shim.
