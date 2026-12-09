@@ -13,7 +13,7 @@ REPO_ROOT="${BATS_TEST_DIRNAME}/../.."
 }
 
 @test "login shells pin MISE_DATA_DIR" {
-  grep -qx 'export MISE_DATA_DIR="$HOME/.local/share/mise"' "$REPO_ROOT/dot_zprofile"
+  grep -qxF 'export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"' "$REPO_ROOT/dot_zprofile"
 }
 
 @test "every profile caps its processes, so a runaway command cannot take the VM down" {

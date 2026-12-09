@@ -3,9 +3,10 @@
 # =============================================================================
 
 export XDG_CONFIG_HOME="$HOME/.config"
-# mise keeps finding its installs when a command runs with another HOME: there,
-# the shims would see no tools and recurse through the go shim into a fork bomb.
-export MISE_DATA_DIR="$HOME/.local/share/mise"
+# mise keeps finding its installs when a command runs with another HOME: under a
+# fake HOME its shims would see no tools and recurse through the go shim into a
+# fork bomb. A pin already set (the containers' containerEnv) wins over HOME.
+export MISE_DATA_DIR="${MISE_DATA_DIR:-$HOME/.local/share/mise}"
 
 if [[ "$OSTYPE" == darwin* ]]; then
     eval "$(/opt/homebrew/bin/brew shellenv)"
