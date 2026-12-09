@@ -44,7 +44,7 @@ head_of() { git -C "$source_dir" rev-parse --abbrev-ref HEAD; }
 stays() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"$1"* ]]
-  [[ "$output" == *"switch stable"* ]]
+  [[ "$output" == *"next chezmoi update switches it to stable"* ]]
 }
 
 @test "a clean checkout of main switches to stable and tracks it" {
@@ -87,7 +87,7 @@ stays() {
 @test "an origin without stable stays, and says why" {
   git -C "$origin" branch -q -D stable
   run follow
-  stays "origin has no release branch yet"
+  stays "could not fetch stable from origin"
   [ "$(head_of)" = main ]
 }
 
@@ -96,6 +96,22 @@ stays() {
   run follow
   stays "could not switch to stable"
   rm "$source_dir/.git/index.lock"
+  [ "$(head_of)" = main ]
+}
+
+@test "an ignored local file that stable tracks stays intact" {
+  printf 'state/\n' > "$origin/.gitignore"
+  git -C "$origin" add .gitignore
+  git -C "$origin" commit -q -m ignore-state
+  git -C "$source_dir" pull -q
+  git -C "$origin" switch -q stable
+  mkdir -p "$origin/state" && echo released > "$origin/state/x"
+  git -C "$origin" add state/x && git -C "$origin" commit -q -m track-state
+  git -C "$origin" switch -q main
+  mkdir -p "$source_dir/state" && echo mine > "$source_dir/state/x"
+  run follow
+  stays "could not switch to stable"
+  [ "$(cat "$source_dir/state/x")" = mine ]
   [ "$(head_of)" = main ]
 }
 

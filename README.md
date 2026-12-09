@@ -19,8 +19,10 @@ a change merged into `main` reaches no machine before the owner releases it
 ([changes/README.md](changes/README.md)). A machine set up from `main` switches
 its chezmoi source to `stable` on its next `chezmoi update`, if that checkout
 is clean and pushed, and applies `stable` from the update after that. Otherwise,
-such as with local changes, commits not on `origin`, or no network, it stays as
-it is and prints the command to run.
+such as with local changes, commits not on `origin`, or no network, it stays on
+`main` and prints why; once that is resolved, the next `chezmoi update` switches
+it. A source outside `~/.local/share/chezmoi` is left alone; switch it by hand:
+`git -C <source> fetch origin stable && git -C <source> switch --track -c stable origin/stable`.
 
 ## What's Included
 

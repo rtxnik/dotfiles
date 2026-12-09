@@ -50,7 +50,7 @@ The invariant is enforced bidirectionally by `scripts/verify-recipients.sh` — 
 
 ## Apply a recipient change on existing hosts
 
-After the release that carries the inventory change, run these commands on every host that encrypts files, before encrypting again. The init step regenerates the local age configuration from the new inventory.
+After the release that carries the inventory change, run these commands on every host that encrypts files, before encrypting again. The init step regenerates the local age configuration from the new inventory. First check that the host follows the release: `git -C "$(chezmoi source-path)" rev-parse --abbrev-ref HEAD` must print `stable`. A host still on `main` would regenerate from an inventory that is not released yet: let it switch to `stable` first ([README](../README.md)).
 
 ```bash
 chezmoi update --init --apply &&
