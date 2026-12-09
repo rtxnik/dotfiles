@@ -1,0 +1,29 @@
+{{- /* Every machine applies stable, which moves only with the owner's merge of a
+       release (changes/README.md): a merge into main reaches no machine before
+       its release. A source that is a clean checkout of main switches to
+       stable on its next apply; any other state is the owner's, so it stays,
+       with the command. Only chezmoi's default source: a checkout elsewhere,
+       such as this repository in CI or a test, is not a machine's source. */ -}}
+{{- if eq .chezmoi.sourceDir (joinPath .chezmoi.homeDir ".local/share/chezmoi") -}}
+#!/bin/bash
+set -euo pipefail
+
+source_dir={{ .chezmoi.sourceDir | quote }}
+[[ -e $source_dir/.git ]] || exit 0
+branch=$(git -C "$source_dir" symbolic-ref --quiet --short HEAD || true)
+[[ $branch != stable ]] || exit 0
+if [[ $branch != main || -n $(git -C "$source_dir" status --porcelain) ]]; then
+    printf 'dotfiles: %s is on %s or has local changes, so it does not follow the releases yet.\n' \
+        "$source_dir" "${branch:-no branch}" >&2
+    printf 'Once it is clean: git -C %q fetch origin stable && git -C %q switch stable\n' \
+        "$source_dir" "$source_dir" >&2
+    exit 0
+fi
+git -C "$source_dir" fetch --quiet origin +refs/heads/stable:refs/remotes/origin/stable
+if git -C "$source_dir" show-ref --verify --quiet refs/heads/stable; then
+    git -C "$source_dir" switch --quiet stable
+else
+    git -C "$source_dir" switch --quiet --track origin/stable
+fi
+printf 'dotfiles: %s now follows stable, the released dotfiles.\n' "$source_dir" >&2
+{{ end -}}

@@ -10,9 +10,15 @@ Personal dotfiles managed with [chezmoi](https://www.chezmoi.io/).
   installer=$(mktemp)
   trap 'rm -f "$installer"' EXIT
   curl --proto '=https' --proto-redir '=https' -fsSL https://get.chezmoi.io -o "$installer"
-  sh "$installer" init --apply git@github.com:rtxnik/dotfiles.git
+  sh "$installer" init --apply --branch stable git@github.com:rtxnik/dotfiles.git
 )
 ```
+
+Every machine applies the branch `stable`, which moves only with a release:
+a change merged into `main` reaches no machine before the owner releases it
+([changes/README.md](changes/README.md)). A machine set up from `main` switches
+its chezmoi source to `stable` on its next `chezmoi update`, if that checkout
+has no local changes; otherwise it prints the command to run.
 
 ## What's Included
 

@@ -50,7 +50,7 @@ The invariant is enforced bidirectionally by `scripts/verify-recipients.sh` — 
 
 ## Apply a recipient change on existing hosts
 
-After the inventory change merges, run these commands on every host that encrypts files, before encrypting again. The init step regenerates the local age configuration from the new inventory.
+After the release that carries the inventory change, run these commands on every host that encrypts files, before encrypting again. The init step regenerates the local age configuration from the new inventory.
 
 ```bash
 chezmoi update --init --apply &&

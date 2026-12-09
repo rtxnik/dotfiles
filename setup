@@ -24,6 +24,6 @@ source_dir=$(chezmoi source-path)
 if [[ -e "$source_dir/.git" ]]; then
     chezmoi apply
 else
-    chezmoi init --apply git@github.com:rtxnik/dotfiles.git
+    chezmoi init --apply --branch stable git@github.com:rtxnik/dotfiles.git
 fi
 printf 'Setup complete\n'
