@@ -77,6 +77,28 @@ stays() {
   [ "$(head_of)" = topic ]
 }
 
+@test "a detached HEAD stays, with the command to switch" {
+  git -C "$source_dir" switch -q --detach
+  run follow
+  stays "is on a detached HEAD, not main"
+  [ "$(head_of)" = HEAD ]
+}
+
+@test "an origin without stable stays, and says why" {
+  git -C "$origin" branch -q -D stable
+  run follow
+  stays "origin has no release branch yet"
+  [ "$(head_of)" = main ]
+}
+
+@test "a failed switch leaves the apply successful" {
+  touch "$source_dir/.git/index.lock"
+  run follow
+  stays "could not switch to stable"
+  rm "$source_dir/.git/index.lock"
+  [ "$(head_of)" = main ]
+}
+
 @test "commits on main that origin does not have stay" {
   git -C "$source_dir" commit -q --allow-empty -m local
   run follow
