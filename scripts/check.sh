@@ -13,3 +13,5 @@ for test in test_agent_selector test_post_create test_network_preamble test_guar
     test_guard_hosts test_guard_coexistence test_exit_monitor test_residential_profile; do
     python3 "tests/egress/$test.py"
 done
+
+scripts/notes.sh lint
