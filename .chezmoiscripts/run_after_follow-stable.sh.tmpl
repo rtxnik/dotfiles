@@ -1,0 +1,43 @@
+{{- /* Every machine applies stable, which moves only with the owner's merge of a
+       release (changes/README.md): a merge into main reaches no machine before
+       its release. A source that is a clean, pushed checkout of main switches
+       to stable on its next apply; any other state is the owner's work, so the
+       source stays as it is and the script prints why and how to switch. Only
+       chezmoi's default source: a checkout elsewhere, such as this repository
+       in CI or a test, is not a machine's source. */ -}}
+{{- if eq .chezmoi.sourceDir (joinPath .chezmoi.homeDir ".local/share/chezmoi") -}}
+#!/bin/bash
+set -euo pipefail
+
+source_dir={{ .chezmoi.sourceDir | quote }}
+[[ -e $source_dir/.git ]] || exit 0
+cd -- "$source_dir"
+
+# stay <reason>: leave the source as it is and say what switches it later.
+stay() {
+    printf 'WARN: dotfiles: %s %s, so it stays and does not follow the releases yet.\n' \
+        "$source_dir" "$1" >&2
+    printf 'Once that is resolved, the next chezmoi update switches it to stable.\n' >&2
+    exit 0
+}
+
+branch=$(git symbolic-ref --quiet --short HEAD || true)
+[[ $branch != stable ]] || exit 0
+[[ $branch == main ]] || stay "is on ${branch:-a detached HEAD}, not main"
+[[ -z $(git status --porcelain) ]] || stay "has local changes"
+# Offline, the apply itself has succeeded: switch on a later one.
+git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null ||
+    stay "could not fetch origin"
+git fetch --quiet origin +refs/heads/stable:refs/remotes/origin/stable 2>/dev/null ||
+    stay "could not fetch stable from origin"
+[[ -z $(git rev-list origin/main..main) ]] || stay "has commits on main that origin does not have"
+if git show-ref --verify --quiet refs/heads/stable; then
+    git merge-base --is-ancestor stable origin/stable ||
+        stay "has a local stable branch with commits that origin/stable does not have (move them to another branch)"
+fi
+# A failure here must not fail the apply: post-create.sh would fail the container.
+git switch --quiet --force-create stable --track origin/stable --no-overwrite-ignore 2>/dev/null ||
+    stay "could not switch to stable"
+printf 'dotfiles: %s now follows stable, the released dotfiles; the next chezmoi update applies it.\n' \
+    "$source_dir" >&2
+{{ end -}}

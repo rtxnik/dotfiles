@@ -20,7 +20,7 @@ STUB
     bash "$root/setup"
     mkdir -p "$HOME/source/.git"
     bash "$root/setup"
-    [ "$(cat "$HOME/calls")" = $'init --apply git@github.com:rtxnik/dotfiles.git\napply' ]
+    [ "$(cat "$HOME/calls")" = $'init --apply --branch stable git@github.com:rtxnik/dotfiles.git\napply' ]
 }
 
 @test "a failed PATH mise install is retried on the next chezmoi apply" {
