@@ -6,3 +6,8 @@
 /.github/ @rtxnik
 /scripts/notes.sh @rtxnik
 /.pre-commit-config.yaml @rtxnik
+# This repository's own: scripts/check.sh and what it runs (class Gates and CI, and Checks of this
+# repository in .github/release.conf). An agent's PR cannot make them pass by weakening them.
+/scripts/check.sh @rtxnik
+/scripts/verify-recipients.sh @rtxnik
+/tests/egress/ @rtxnik
