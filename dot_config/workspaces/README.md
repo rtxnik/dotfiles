@@ -93,6 +93,7 @@ mkdir -p profiles/myprofile
 		"ghcr.io/devcontainers/features/github-cli:1": {}
 	},
 	"mounts": [],
+	"runArgs": ["--pids-limit=8192"],
 	"containerEnv": {
 		"WORKSPACE_PROFILE": "myprofile",
 		"MISE_DATA_DIR": "/home/vscode/.local/share/mise"
@@ -105,6 +106,8 @@ mkdir -p profiles/myprofile
 The `WORKSPACE_PROFILE` env var identifies the profile in `ws list` output. `MISE_DATA_DIR` keeps
 mise on its real installs when a command runs with another `HOME`; without it, the mise shims
 under a fake `HOME` recurse through the `go` shim until the container runs out of processes.
+`--pids-limit=8192` caps any runaway command: it gets `fork: Resource temporarily unavailable`
+and the Docker VM stays up. A busy container peaks around 1,840 tasks.
 
 ### Step 3: Create `Dockerfile`
 
