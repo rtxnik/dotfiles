@@ -34,6 +34,13 @@ tests/egress
 # home folder, an AGENTS.md would read as instructions for whatever runs there.
 AGENTS.md
 docs/agents
+# The release train's files: the version and changelog the release job writes, the change notes
+# and the release scripts. They describe and release the repository; no machine runs them.
+VERSION
+CHANGELOG.md
+changes
+scripts/notes.sh
+scripts/release.sh
 
 {{- if ne .host "macos" }}
 
