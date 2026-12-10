@@ -86,6 +86,23 @@ if [ -n "$absent_from_sot" ]; then
   fail=1
 fi
 
+case "${1:-}" in
+  --installed)
+    # Check the effective settings on the host that will encrypt new files.
+    installed=$(chezmoi dump-config --format json | yq -p=json -r -e '
+      select(.encryption == "age" and .age.symmetric != true and .age.passphrase != true and
+        (.age.recipientsFile // "") == "" and (.age.recipientsFiles | length) == 0 and
+        (.age.args | length) == 0) |
+      [.age.recipient, .age.recipients[]] | .[] | select(. != null and . != "")
+    ' | sort -u) || { echo "FAIL: cannot verify installed age recipients" >&2; exit 1; }
+    if [[ $installed != "$sot_keys" ]]; then
+      echo "FAIL: installed age recipients differ from inventory. Run chezmoi init on this host." >&2
+      exit 1
+    fi ;;
+  "") ;;
+  *) echo "Usage: $0 [--installed]" >&2; exit 2 ;;
+esac
+
 if [ $fail -eq 0 ]; then
   count=$(echo "$sot_keys" | grep -c . || true)
   printf 'OK: recipients SoT (%s) matches AUTHORIZED-HOSTS.md active tier (%s entries)\n' \

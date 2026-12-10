@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=${DOTFILES_REPO:-$CHEZMOI_SOURCE_DIR}
+if [[ ! -e "$repo/.git" ]] || ! git -C "$repo" rev-parse --git-dir >/dev/null; then
+    printf 'WARN: %s is not a Git checkout; skipping prek install\n' "$repo" >&2
+    exit 0
+fi
+if ! command -v prek >/dev/null; then
+    printf 'WARN: install prek, then run prek install --hook-type pre-commit --hook-type commit-msg in %s\n' "$repo" >&2
+    exit 0
+fi
+
+cd -- "$repo"
+prek install --hook-type pre-commit --hook-type commit-msg

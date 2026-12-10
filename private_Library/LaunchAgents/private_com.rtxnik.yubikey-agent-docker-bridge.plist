@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.rtxnik.yubikey-agent-docker-bridge</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>-c</string>
+		<string># Prefer the same GPG agent used by the host shell. Launch it first because
+# this LaunchAgent can run before the first interactive shell at login.
+sock=""
+if [ "${GPG_AGENT_SOCKET+x}" = x ]; then
+    candidate="$GPG_AGENT_SOCKET"
+else
+    candidate=""
+    for base in ${GPG_AGENT_PREFIXES:-/opt/homebrew /usr/local /usr}; do
+        gpgconf="$base/bin/gpgconf"
+        [ -x "$gpgconf" ] || continue
+        "$gpgconf" --launch gpg-agent &gt;/dev/null 2&gt;&amp;1 || continue
+        candidate=$("$gpgconf" --list-dirs agent-ssh-socket 2&gt;/dev/null) || candidate=""
+        if [ -S "$candidate" ] &amp;&amp; [ -O "$candidate" ]; then
+            break
+        fi
+    done
+    if [ ! -S "$candidate" ] || [ ! -O "$candidate" ]; then
+        candidate="$HOME/.gnupg/S.gpg-agent.ssh"
+    fi
+fi
+if [ -S "$candidate" ] &amp;&amp; [ -O "$candidate" ]; then
+    sock="$candidate"
+fi
+
+# Keep the previous YubiKey-agent behavior on hosts without a GPG socket.
+if [ -z "$sock" ]; then
+    for base in ${YUBIKEY_AGENT_PREFIXES:-/opt/homebrew /usr/local}; do
+        [ -x "$base/bin/yubikey-agent" ] || continue
+        candidate="$base/var/run/yubikey-agent.sock"
+        if [ -e "$candidate" ] &amp;&amp; { [ ! -S "$candidate" ] || [ ! -O "$candidate" ]; }; then
+            continue
+        fi
+        sock="$candidate"
+        break
+    done
+fi
+[ -n "$sock" ] || exit 0
+
+target="${SSH_AUTH_SOCK:-}"
+if [ -z "$target" ] || [ "$target" = "$sock" ]; then
+    target=""
+    for candidate in ${YUBIKEY_LAUNCHD_GLOB:-/var/run/com.apple.launchd.*/Listeners /private/tmp/com.apple.launchd.*/Listeners}; do
+        if { [ -S "$candidate" ] || [ -L "$candidate" ]; } &amp;&amp;
+            [ -O "$(dirname "$candidate")" ] &amp;&amp; [ "$candidate" != "$sock" ]; then
+            target="$candidate"
+            break
+        fi
+    done
+fi
+[ -n "$target" ] &amp;&amp; [ "$target" != "$sock" ] &amp;&amp;
+    [ -d "$(dirname "$target")" ] &amp;&amp; [ -O "$(dirname "$target")" ] || exit 0
+# This also catches alternate path spellings of the source socket and makes
+# an already-correct alias a no-op, without replacing the real agent socket.
+[ "$target" -ef "$sock" ] &amp;&amp; exit 0
+[ "${target##*/}" = Listeners ] &amp;&amp; [ ! -d "$target" ] || exit 0
+if [ -e "$target" ] &amp;&amp; [ ! -L "$target" ] &amp;&amp; [ ! -O "$target" ]; then exit 0; fi
+exec /bin/ln -sfn "$sock" "$target"
+</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>

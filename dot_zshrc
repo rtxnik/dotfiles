@@ -6,7 +6,8 @@
 # SSH / GPG
 # -----------------------------------------------------------------------------
 
-if [[ -z "$REMOTE_CONTAINERS" && -z "$CODESPACES" && -z "$DEVCONTAINER_TYPE" && -z "$DEVPOD" ]]; then
+if [[ ! -f /.dockerenv && -z "$REMOTE_CONTAINERS" && -z "$CODESPACES" &&
+      -z "$DEVCONTAINER_TYPE" && -z "$DEVPOD" ]]; then
     export GPG_TTY="$(tty)"
     unset SSH_AGENT_PID
     if [ "${gnupg_SSH_AUTH_SOCK_by:-0}" -ne $$ ]; then
@@ -40,14 +41,6 @@ export SCRIPTS="$DOTFILES/scripts"
 export ZETTELKASTEN="$HOME/Zettelkasten"
 
 # -----------------------------------------------------------------------------
-# Mise
-# -----------------------------------------------------------------------------
-
-if [[ -x "$HOME/.local/bin/mise" ]]; then
-    eval "$("$HOME/.local/bin/mise" activate zsh)"
-fi
-
-# -----------------------------------------------------------------------------
 # Path
 # -----------------------------------------------------------------------------
 
@@ -66,6 +59,14 @@ export PATH
 
 # Homebrew (Linux)
 [[ -d "/home/linuxbrew/.linuxbrew" ]] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+
+# -----------------------------------------------------------------------------
+# Mise
+# -----------------------------------------------------------------------------
+
+if (( $+commands[mise] )); then
+    eval "$(mise activate zsh)"
+fi
 
 # -----------------------------------------------------------------------------
 # History
@@ -136,6 +137,12 @@ alias vf='v $(fp)'
 
 # macOS
 [[ "$OSTYPE" == darwin* ]] && alias brewup="brew update && brew upgrade && brew cleanup"
+
+# The agents' secrets on their OpenBao server: vault list, vault put NAME, vault delete NAME.
+# `vault` is a Host in ~/.ssh/config that holds the server's address, kept out of this public repo.
+if [[ "$OSTYPE" == darwin* ]]; then
+    vault() { ssh -t vault agents-vault-admin "$@"; }
+fi
 
 # -----------------------------------------------------------------------------
 # Completion

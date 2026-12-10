@@ -12,11 +12,13 @@
 		"ghcr.io/devcontainers/features/docker-in-docker:2": {}
 	},
 	"mounts": [],
+	"runArgs": ["--pids-limit=8192"],
 	"containerEnv": {
-		"WORKSPACE_PROFILE": "synopra"
+		"WORKSPACE_PROFILE": "synopra",
+		"MISE_DATA_DIR": "/home/vscode/.local/share/mise"
 	},
 	"postCreateCommand": "bash .devcontainer/post-create.sh",
-	"postStartCommand": "docker compose -f docker-compose.dev.yml up -d 2>/dev/null || true",
+	"postStartCommand": "docker compose -f docker-compose.dev.yml up -d 2>/dev/null || true; if [ -x \"$HOME/.local/bin/agents-memory\" ]; then setsid \"$HOME/.local/bin/agents-memory\" wake </dev/null >/dev/null 2>&1 & fi",
 	"forwardPorts": [3000, 3001, 5432, 6379, 9090, 3100, 37777],
 	"remoteUser": "vscode"
 }

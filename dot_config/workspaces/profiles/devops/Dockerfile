@@ -5,7 +5,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     dnsutils iputils-ping netcat-openbsd traceroute mtr-tiny \
     iproute2 tcpdump nmap pipx \
     && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL https://mise.jdx.dev/install.sh | sh \
-    && pipx install ansible-core && pipx inject ansible-core ansible
+    && export PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin \
+    && pipx install ansible-core && pipx inject ansible-core ansible \
+    && su -s /bin/sh vscode -c 'ansible-playbook --version >/dev/null'
 
 ENV PATH="/home/vscode/.local/bin:${PATH}"

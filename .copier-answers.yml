@@ -1,0 +1,11 @@
+_commit: v0.80.1
+_src_path: https://github.com/rtxnik/ai-agents-infra.git
+code_owner: rtxnik
+preset: base
+project_name: dotfiles
+purpose: 'The owner''s dotfiles, managed with chezmoi: shell, editors and the DevPod
+    workspace profiles, for the Mac and every container.'
+release: train
+release_from: 0.0.0
+release_publisher: app
+reviewer: coderabbit

@@ -12,9 +12,12 @@
 		"ghcr.io/devcontainers/features/docker-in-docker:2": {}
 	},
 	"mounts": [],
+	"runArgs": ["--pids-limit=8192"],
 	"containerEnv": {
-		"WORKSPACE_PROFILE": "k8s"
+		"WORKSPACE_PROFILE": "k8s",
+		"MISE_DATA_DIR": "/home/vscode/.local/share/mise"
 	},
 	"postCreateCommand": "bash .devcontainer/post-create.sh",
+	"postStartCommand": "if [ -x \"$HOME/.local/bin/agents-memory\" ]; then setsid \"$HOME/.local/bin/agents-memory\" wake </dev/null >/dev/null 2>&1 & fi",
 	"remoteUser": "vscode"
 }

@@ -1,0 +1,23 @@
+[settings.node]
+gpg_verify = false
+
+[tools]
+# Pinned to the project's CI GO_VERSION. A local toolchain ahead of CI is a
+# standing source of green-locally / red-in-CI.
+go = "1.25"
+golangci-lint = "latest"
+goreleaser = "latest"
+node = "lts"
+jq = "latest"
+yq = "latest"
+fzf = "latest"
+ripgrep = "latest"
+fd = "latest"
+
+# These came in for the gate suites of the old development fabric, not for the
+# product; the fabric is gone (2026-12-02), and they stay, as pinned then, so
+# that nothing that uses them since breaks.
+shellcheck = "0.9.0"
+shfmt = "3.13.1"
+bats = "latest"
+bun = "latest"

@@ -1,0 +1,81 @@
+#!/bin/sh
+# Print one usable SSH agent socket, or nothing on failure. Never print identities.
+# Each agent query has a hard two-second bound; at most two queries are made.
+set -eu
+umask 077
+
+for agent_dependency in ssh-add timeout mktemp awk sort cmp cat; do
+    command -v "$agent_dependency" >/dev/null 2>&1 || exit 1
+done
+probe_dir=$(mktemp -d "${TMPDIR:-/tmp}/devpod-ssh-agent.XXXXXX" 2>/dev/null) || exit 1
+trap 'rm -rf -- "$probe_dir" 2>/dev/null' 0
+trap 'exit 1' HUP INT TERM
+
+probe_agent() {
+    probe_socket=$1
+    probe_name=$2
+    probe_kind=invalid
+    [ -n "$probe_socket" ] && [ -S "$probe_socket" ] || return 1
+    if LC_ALL=C SSH_AUTH_SOCK="$probe_socket" timeout --signal=KILL 2s \
+        ssh-add -E sha256 -l >"$probe_dir/$probe_name.output" 2>&1; then
+        probe_status=0
+    else
+        probe_status=$?
+    fi
+    if [ "$probe_status" -eq 1 ] &&
+        [ "$(cat "$probe_dir/$probe_name.output")" = 'The agent has no identities.' ]; then
+        : >"$probe_dir/$probe_name.keys"
+        probe_kind=empty
+        return 0
+    fi
+    [ "$probe_status" -eq 0 ] || return 1
+    # Compare fingerprints only: comments and ordering are not key identity.
+    # Treat malformed output as an unsuccessful probe, never as an empty agent.
+    awk '
+        NF < 3 || $2 !~ /^SHA256:[A-Za-z0-9+\/=]+$/ { bad=1; next }
+        { print $2; seen=1 }
+        END { if (bad || !seen) exit 1 }
+    ' "$probe_dir/$probe_name.output" >"$probe_dir/$probe_name.unsorted" || return 1
+    LC_ALL=C sort -u "$probe_dir/$probe_name.unsorted" >"$probe_dir/$probe_name.keys" || return 1
+    probe_kind=identities
+    return 0
+}
+
+is_temporary_forwarded_socket() {
+    case $1 in
+        /tmp/auth-agent*/listener.sock)
+            forwarded_id=${1#/tmp/auth-agent}
+            forwarded_id=${forwarded_id%/listener.sock}
+            case $forwarded_id in ''|*[!0-9]*) return 1 ;; *) return 0 ;; esac
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+choose_agent() {
+    current_socket=$1
+    docker_socket=$2
+    current_valid=false
+    if probe_agent "$current_socket" current; then
+        current_valid=true
+        # An empty responsive agent is intentional; a different persistent
+        # agent is also left alone, without even querying Docker's agent.
+        if [ "$probe_kind" = empty ] || ! is_temporary_forwarded_socket "$current_socket"; then
+            printf '%s\n' "$current_socket"
+            return 0
+        fi
+    fi
+    if probe_agent "$docker_socket" docker; then
+        if ! "$current_valid" || cmp -s "$probe_dir/current.keys" "$probe_dir/docker.keys"; then
+            printf '%s\n' "$docker_socket"
+            return 0
+        fi
+    fi
+    if "$current_valid"; then
+        printf '%s\n' "$current_socket"
+        return 0
+    fi
+    return 1
+}
+
+choose_agent "${SSH_AUTH_SOCK-}" /run/host-services/ssh-auth.sock 2>/dev/null

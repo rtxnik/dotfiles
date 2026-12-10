@@ -5,7 +5,6 @@ RUN apt-get update \
        ca-certificates curl iproute2 \
        build-essential python3 pkg-config \
        libvips-dev \
-    && rm -rf /var/lib/apt/lists/* \
-    && curl -fsSL https://mise.jdx.dev/install.sh | sh
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PATH="/home/vscode/.local/bin:${PATH}"

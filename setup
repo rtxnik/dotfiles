@@ -1,52 +1,29 @@
 #!/usr/bin/env bash
-# =============================================================================
-# Bootstrap script for dotfiles
-# =============================================================================
-
 set -euo pipefail
 
-info() { printf '\033[34m==>\033[0m %s\n' "$1"; }
-success() { printf '\033[32m✓\033[0m %s\n' "$1"; }
-
-XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-
-# Set zsh as default shell
-if command -v zsh &>/dev/null; then
-    info "Setting zsh as default shell"
+if command -v zsh >/dev/null; then
     sudo chsh -s "$(command -v zsh)" "$USER" 2>/dev/null || true
 fi
 
-# Install chezmoi and apply dotfiles
-if ! command -v chezmoi &>/dev/null; then
-    info "Installing chezmoi"
-    sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply git@github.com:rtxnik/dotfiles.git
+# Install hooks in the checkout that supplied this script, including a linked worktree.
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+if [[ -e "$script_dir/.git" && -f "$script_dir/.pre-commit-config.yaml" ]]; then
+    export DOTFILES_REPO="${DOTFILES_REPO:-$script_dir}"
 fi
 
-# Pure prompt
-if [[ ! -d "$HOME/.zsh/pure" ]]; then
-    info "Installing pure prompt"
-    mkdir -p "$HOME/.zsh"
-    git clone --depth=1 https://github.com/sindresorhus/pure.git "$HOME/.zsh/pure"
+if ! command -v chezmoi >/dev/null; then
+    installer=$(mktemp)
+    trap 'rm -f -- "$installer"' EXIT
+    curl --proto '=https' --proto-redir '=https' -fsSL https://get.chezmoi.io -o "$installer"
+    mkdir -p -- "$HOME/.local/bin"
+    sh "$installer" -b "$HOME/.local/bin"
+    export PATH="$HOME/.local/bin:$PATH"
 fi
 
-# Alacritty themes (macOS only)
-if [[ "$OSTYPE" == darwin* ]] && command -v alacritty &>/dev/null; then
-    if [[ ! -d "$XDG_CONFIG_HOME/alacritty/themes" ]]; then
-        info "Installing alacritty themes"
-        mkdir -p "$XDG_CONFIG_HOME/alacritty"
-        git clone --depth=1 https://github.com/alacritty/alacritty-theme "$XDG_CONFIG_HOME/alacritty/themes"
-    fi
-fi
-
-# Install pre-commit hook (gitleaks scan on every commit).
-# Idempotent -- safe to re-run. CONTEXT.md D-03.
-if command -v pre-commit &>/dev/null; then
-    if cd "$HOME/projects/dotfiles" 2>/dev/null; then
-        info "Installing pre-commit hooks (gitleaks scan)"
-        pre-commit install
-    fi
+source_dir=$(chezmoi source-path)
+if [[ -e "$source_dir/.git" ]]; then
+    chezmoi apply
 else
-    info "pre-commit not on PATH -- skip; run \`pip install pre-commit==4.6.0\` then \`pre-commit install\`"
+    chezmoi init --apply --branch stable git@github.com:rtxnik/dotfiles.git
 fi
-
-success "Setup complete"
+printf 'Setup complete\n'

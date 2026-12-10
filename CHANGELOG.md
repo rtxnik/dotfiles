@@ -1,0 +1,27 @@
+# Changelog
+
+## 0.2.0 — 2026-12-09
+
+- **Every machine applies `stable`, the released dotfiles.** `setup`, the README's quick start and
+  the containers' `post-create.sh` set dotfiles up from `stable`. A machine set up from `main`
+  switches its chezmoi source to `stable` on its next `chezmoi update`, if the checkout is clean
+  and pushed, and applies `stable` from the update after that. A source with local changes,
+  commits not on `origin`, a local `stable` with its own commits, another branch or no network
+  stays on `main` and prints why; once that is resolved, the next `chezmoi update` switches it.
+  A source outside `~/.local/share/chezmoi` is left alone, with no note: switch it by hand.
+
+## 0.1.0 — 2026-12-09
+
+- **Dotfiles release by the release train of ai-agents-infra.** A pull request now merges into
+  `main` by itself once its checks pass, and the owner's merge of a release pull request into
+  `stable` is a release. The release names first the files a machine runs or applies, under
+  "Applied by chezmoi". Until a later change moves every machine to `stable`, chezmoi still
+  applies `main`.
+
+- **A command run with another `HOME` no longer fork-bombs the container through mise.** Every
+  profile's `containerEnv` and `~/.zprofile` set `MISE_DATA_DIR` to `~/.local/share/mise`, so a
+  mise shim under a fake `HOME` still finds its installs instead of recursing through the `go` shim.
+  Every profile also caps the container at 8192 tasks (`--pids-limit`): a fork bomb fails with
+  `fork: Resource temporarily unavailable` instead of filling the Docker VM with processes. Containers
+  get both after a rebuild (`ws`/DevPod recreate); login shells get the pin after `chezmoi apply`
+  and a new shell.

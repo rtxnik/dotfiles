@@ -1,18 +1,31 @@
-# Source: https://pre-commit.com/ + https://github.com/gitleaks/gitleaks/blob/master/.pre-commit-hooks.yaml
-# (both retrieved 2026-05-03)
-#
-# Pre-commit framework config for rtxnik/dotfiles.
-# Workspace-blessed framework (vault-ai Plan 04 6-hook family precedent).
-# The workspace "hooks are bash-only" rule applies to hook payload scripts;
-# pre-commit as a runner that delegates to the gitleaks binary (Go) is consistent.
-
+# Gates for every agent and every person. prek runs them on commit; the `gates` CI workflow
+# runs them again, so a skipped hook still fails the PR.
+# Enable once per clone:  prek install --hook-type pre-commit --hook-type commit-msg
+# Managed by the ai-agents-infra template: change it there and run `copier update`.
 repos:
-  - repo: https://github.com/gitleaks/gitleaks
-    # rev: tag v8.30.1 -> commit SHA. SHA pin per ADR-int-04 / Phase 13 success
-    # criterion 5. Verified against api.github.com/repos/gitleaks/gitleaks/git/refs/tags/v8.30.1
-    # on 2026-05-03 (12-RESEARCH.md §Sources §Primary).
-    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # v8.30.1
+  - repo: builtin
     hooks:
-      - id: gitleaks
-        # Upstream entry: `gitleaks git --pre-commit --redact --staged --verbose`
-        # (modern post-v8.19.0 syntax).
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+      # No AI attribution in commit messages (owner rule).
+      - id: check-commit-trailers
+        args:
+          - --deny
+          - Co-authored-by=(?i)(claude|anthropic|openai|chatgpt|codex|gpt-|gemini|antigravity|grok|x\.ai|kimi|moonshot|copilot|cursor|devin|aider)
+      - id: deny-pattern
+        name: no "Generated with" AI footer in commit message
+        stages: [commit-msg]
+        args:
+          - --ignore-case
+          - (generated|created|written) (with|by) .{0,40}(claude|codex|chatgpt|gemini|antigravity|grok|kimi|copilot|cursor)|🤖
+  - repo: local
+    hooks:
+      - id: betterleaks
+        name: no secrets in staged changes (betterleaks)
+        # With the repository's own .gitleaks.toml or .betterleaks.toml, if it has one: a narrow
+        # allowlist for test fixtures, reviewed in PRs like code ("unsafe" only for untrusted repos).
+        entry: betterleaks git --pre-commit --staged --redact --unsafe-auto-load-config   # flags of the pinned betterleaks 1.10.1
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]

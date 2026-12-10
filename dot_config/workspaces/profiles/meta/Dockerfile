@@ -16,7 +16,4 @@ RUN git clone --depth 1 --branch "v${BATS_VERSION}" \
     && /tmp/bats/install.sh /usr/local \
     && rm -rf /tmp/bats
 
-# mise — runtime/tool version manager
-RUN curl -fsSL https://mise.jdx.dev/install.sh | sh
-
 ENV PATH="/home/vscode/.local/bin:${PATH}"

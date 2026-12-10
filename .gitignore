@@ -3,5 +3,3 @@
 *.swo
 *~
 state/
-# >>> factory-managed (do not edit inside this block) >>>
-# <<< factory-managed <<<

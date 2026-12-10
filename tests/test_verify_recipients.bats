@@ -6,43 +6,63 @@ load 'test_helper'
 
 SCRIPT="$REPO_ROOT/scripts/verify-recipients.sh"
 
-@test "happy_path: exit 0 when template matches active allowlist exactly" {
-  CHEZMOI_TMPL="$FIXTURES_DIR/orphan-recipients/happy-path/.chezmoi.yaml.tmpl" \
+@test "happy_path: exit 0 when inventory matches active allowlist exactly" {
+  RECIPIENTS_YAML="$FIXTURES_DIR/orphan-recipients/happy-path/.age-recipients.yaml" \
   AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/happy-path/AUTHORIZED-HOSTS.md" \
     run bash "$SCRIPT"
   [ "$status" -eq 0 ]
   [[ "$output" =~ OK ]]
 }
 
-@test "orphan_in_template: exit 1 when template has a pubkey not in the allowlist" {
-  CHEZMOI_TMPL="$FIXTURES_DIR/orphan-recipients/orphan-in-template/.chezmoi.yaml.tmpl" \
+@test "orphan_in_template: exit 1 when inventory has a pubkey not in the allowlist" {
+  RECIPIENTS_YAML="$FIXTURES_DIR/orphan-recipients/orphan-in-template/.age-recipients.yaml" \
   AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/orphan-in-template/AUTHORIZED-HOSTS.md" \
     run bash "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" =~ orphan ]]
+  [[ "$output" == *"extra recipients in"* ]]
   [[ "$output" =~ age19x9x9x ]]
 }
 
 @test "missing_from_template: exit 1 when allowlist has an active host with no recipient" {
-  CHEZMOI_TMPL="$FIXTURES_DIR/orphan-recipients/missing-from-template/.chezmoi.yaml.tmpl" \
+  RECIPIENTS_YAML="$FIXTURES_DIR/orphan-recipients/missing-from-template/.age-recipients.yaml" \
   AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/missing-from-template/AUTHORIZED-HOSTS.md" \
     run bash "$SCRIPT"
   [ "$status" -eq 1 ]
-  [[ "$output" =~ missing ]]
+  [[ "$output" == *"active hosts absent from"* ]]
   [[ "$output" =~ age18g8g8g ]]
 }
 
-@test "ignores_retired: exit 0 when allowlist has a retired row not present in template" {
-  CHEZMOI_TMPL="$FIXTURES_DIR/orphan-recipients/ignores-retired/.chezmoi.yaml.tmpl" \
+@test "ignores_retired: exit 0 when allowlist has a retired row not present in inventory" {
+  RECIPIENTS_YAML="$FIXTURES_DIR/orphan-recipients/ignores-retired/.age-recipients.yaml" \
   AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/ignores-retired/AUTHORIZED-HOSTS.md" \
     run bash "$SCRIPT"
   [ "$status" -eq 0 ]
 }
 
-@test "missing_files: exit 1 when CHEZMOI_TMPL points at a nonexistent file" {
-  CHEZMOI_TMPL="/tmp/nonexistent-$$.tmpl" \
+@test "missing_files: exit 1 when RECIPIENTS_YAML points at a nonexistent file" {
+  RECIPIENTS_YAML="/tmp/nonexistent-$$.tmpl" \
   AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/happy-path/AUTHORIZED-HOSTS.md" \
     run bash "$SCRIPT"
   [ "$status" -eq 1 ]
   [[ "$output" =~ "not found" ]] || [[ "$output" =~ "FAIL" ]]
+}
+
+@test "installed check requires recipient encryption and the current inventory" {
+  export RECIPIENTS_YAML="$FIXTURES_DIR/orphan-recipients/happy-path/.age-recipients.yaml"
+  export AUTHORIZED_HOSTS_MD="$FIXTURES_DIR/orphan-recipients/happy-path/AUTHORIZED-HOSTS.md"
+  export XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/config"
+  mkdir -p "$XDG_CONFIG_HOME/chezmoi"
+  config="$XDG_CONFIG_HOME/chezmoi/chezmoi.yaml"
+  yq '{"encryption":"age","age":{"recipients":[.active[].pubkey]}}' "$RECIPIENTS_YAML" > "$config"
+  run bash "$SCRIPT" --installed
+  [ "$status" -eq 0 ]
+  yq -i '.age.passphrase = true' "$config"
+  run bash "$SCRIPT" --installed
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"cannot verify installed age recipients"* ]]
+
+  yq -i '.age.passphrase = false | .age.recipients |= .[0:1]' "$config"
+  run bash "$SCRIPT" --installed
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"installed age recipients differ"* ]]
 }
