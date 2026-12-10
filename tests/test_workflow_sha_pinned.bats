@@ -24,8 +24,8 @@ WORKFLOW="$REPO_ROOT/.github/workflows/validate.yml"
   [ "$status" -eq 0 ]
 }
 
-@test "workflow_gitleaks_action_pinned_to_v239: gitleaks-action SHA matches v2.3.9" {
-  run grep -F "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7" "$WORKFLOW"
+@test "workflow_gitleaks_action_pinned_to_v300: gitleaks-action SHA matches v3.0.0" {
+  run grep -F "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e" "$WORKFLOW"
   [ "$status" -eq 0 ]
 }
 
