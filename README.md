@@ -21,7 +21,8 @@ its chezmoi source to `stable` on its next `chezmoi update`, if that checkout
 is clean and pushed, and applies `stable` from the update after that. Otherwise,
 such as with local changes, commits not on `origin`, or no network, it stays on
 `main` and prints why; once that is resolved, the next `chezmoi update` switches
-it. A source outside `~/.local/share/chezmoi` is left alone; switch it by hand:
+it. A source on another branch also prints how many released commits it lacks,
+and one on `stable` warns when it carries local changes or commits. A source outside `~/.local/share/chezmoi` is left alone; switch it by hand:
 `git -C <source> fetch origin stable && git -C <source> switch --track -c stable origin/stable`.
 
 ## What's Included

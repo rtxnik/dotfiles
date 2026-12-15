@@ -1,7 +1,9 @@
 #!/usr/bin/env bats
 # Every machine applies stable, which moves only with the owner's release. On
 # its next apply, a machine whose chezmoi source is a clean, pushed checkout of
-# main switches it to stable; any other state stays as it is, with a note. A
+# main switches it to stable; any other state stays as it is, with a note that
+# says how far behind the release it is. A source on stable with local changes
+# or commits gets a note too. A
 # source outside the default path, such as this repository in a test, is left
 # alone. Needs chezmoi; skipped without it.
 
@@ -75,6 +77,62 @@ stays() {
   run follow
   stays "is on topic, not main"
   [ "$(head_of)" = topic ]
+}
+
+# release_more <n> : the owner releases n more commits; the source fetches them,
+# as chezmoi update's pull does before the script runs.
+release_more() {
+  git -C "$origin" switch -q stable
+  for i in $(seq "$1"); do git -C "$origin" commit -q --allow-empty -m "release-$i"; done
+  git -C "$origin" switch -q main
+  git -C "$source_dir" fetch -q
+}
+
+@test "another branch says how far it is behind the release" {
+  git -C "$source_dir" switch -q -c topic
+  release_more 2
+  run follow
+  stays "is on topic, not main, 2 commits behind the release (origin/stable)"
+  [ "$(head_of)" = topic ]
+}
+
+@test "another branch one commit behind says so in the singular" {
+  git -C "$source_dir" switch -q -c topic
+  release_more 1
+  run follow
+  stays "is on topic, not main, 1 commit behind the release (origin/stable)"
+  [ "$(head_of)" = topic ]
+}
+
+@test "another branch level with the release gives no count" {
+  git -C "$source_dir" switch -q -c topic
+  run follow
+  stays "is on topic, not main, so it stays"
+}
+
+@test "another branch with no known stable still names the branch" {
+  git -C "$source_dir" switch -q -c topic
+  git -C "$source_dir" update-ref -d refs/remotes/origin/stable
+  run follow
+  stays "is on topic, not main, so it stays"
+}
+
+@test "local changes on stable are named" {
+  follow
+  touch "$source_dir/draft"
+  run follow
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"has local changes or commits on stable"* ]]
+  [ "$(head_of)" = stable ]
+}
+
+@test "local commits on stable are named" {
+  follow
+  git -C "$source_dir" commit -q --allow-empty -m mine
+  run follow
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"has local changes or commits on stable"* ]]
+  [ "$(head_of)" = stable ]
 }
 
 @test "a detached HEAD stays, with the command to switch" {
