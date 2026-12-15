@@ -77,6 +77,33 @@ stays() {
   [ "$(head_of)" = topic ]
 }
 
+@test "another branch says how far it is behind the release" {
+  git -C "$source_dir" switch -q -c topic
+  git -C "$origin" switch -q stable
+  git -C "$origin" commit -q --allow-empty -m released-again
+  git -C "$origin" commit -q --allow-empty -m released-once-more
+  git -C "$origin" switch -q main
+  run follow
+  stays "is on topic, not main, 2 commits behind the release (origin/stable)"
+  [ "$(head_of)" = topic ]
+}
+
+@test "another branch one commit behind says so in the singular" {
+  git -C "$source_dir" switch -q -c topic
+  git -C "$origin" switch -q stable
+  git -C "$origin" commit -q --allow-empty -m released-again
+  git -C "$origin" switch -q main
+  run follow
+  stays "is on topic, not main, 1 commit behind the release (origin/stable)"
+}
+
+@test "another branch with an unreachable origin still names the branch" {
+  git -C "$source_dir" switch -q -c topic
+  git -C "$source_dir" remote set-url origin "${BATS_TEST_TMPDIR}/gone"
+  run follow
+  stays "is on topic, not main, so it stays"
+}
+
 @test "a detached HEAD stays, with the command to switch" {
   git -C "$source_dir" switch -q --detach
   run follow
