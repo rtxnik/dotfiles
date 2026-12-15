@@ -2,7 +2,9 @@
        release (changes/README.md): a merge into main reaches no machine before
        its release. A source that is a clean, pushed checkout of main switches
        to stable on its next apply; any other state is the owner's work, so the
-       source stays as it is and the script prints why and how to switch. Only
+       source stays as it is and the script prints why and how to switch, and
+       how many commits of stable it lacks. A source on stable is quiet unless
+       it carries local changes or commits, which every update applies. Only
        chezmoi's default source: a checkout elsewhere, such as this repository
        in CI or a test, is not a machine's source. */ -}}
 {{- if eq .chezmoi.sourceDir (joinPath .chezmoi.homeDir ".local/share/chezmoi") -}}
@@ -22,8 +24,25 @@ stay() {
 }
 
 branch=$(git symbolic-ref --quiet --short HEAD || true)
-[[ $branch != stable ]] || exit 0
-[[ $branch == main ]] || stay "is on ${branch:-a detached HEAD}, not main"
+if [[ $branch == stable ]]; then
+    # chezmoi update rebases local work onto the release and applies it without a word (#29).
+    if [[ -n $(git status --porcelain) || -n $(git rev-list origin/stable..HEAD 2>/dev/null) ]]; then
+        printf 'WARN: dotfiles: %s has local changes or commits on stable; chezmoi applies them on top of the release.\n' \
+            "$source_dir" >&2
+    fi
+    exit 0
+fi
+if [[ $branch != main ]]; then
+    # A forgotten branch looked like a good update for weeks (#29): say how stale it is. The count
+    # is as of the last fetch, which chezmoi update's pull has just made, so no network here.
+    stale=
+    if behind_count=$(git rev-list --count HEAD..origin/stable 2>/dev/null) && ((behind_count > 0)); then
+        commits=commits
+        ((behind_count > 1)) || commits=commit
+        stale=", $behind_count $commits behind the release (origin/stable)"
+    fi
+    stay "is on ${branch:-a detached HEAD}, not main$stale"
+fi
 [[ -z $(git status --porcelain) ]] || stay "has local changes"
 # Offline, the apply itself has succeeded: switch on a later one.
 git fetch --quiet origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null ||
