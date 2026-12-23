@@ -143,8 +143,8 @@ alias vf='v $(fp)'
 if [[ "$OSTYPE" == darwin* ]]; then
     vault() { ssh -t vault agents-vault-admin "$@"; }
 
-    # Runs the released scripts/update-all.sh of ai-agents-infra (its `stable`), read through gh:
-    # the Mac needs no checkout of that repository. Arguments go to the script.
+    # Updates the agent layer in every DevPod container: runs the released scripts/update-all.sh of
+    # ai-agents-infra (its `stable`). Needs devpod, jq and gh signed in as the owner.
     agents-update() {
         local script
         script="$(gh api -H 'Accept: application/vnd.github.raw' \
