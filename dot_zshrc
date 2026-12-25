@@ -142,15 +142,6 @@ alias vf='v $(fp)'
 # `vault` is a Host in ~/.ssh/config that holds the server's address, kept out of this public repo.
 if [[ "$OSTYPE" == darwin* ]]; then
     vault() { ssh -t vault agents-vault-admin "$@"; }
-
-    # Updates the agent layer in every DevPod container: runs the released scripts/update-all.sh of
-    # ai-agents-infra (its `stable`). Needs devpod, jq and gh signed in as the owner.
-    agents-update() {
-        local script
-        script="$(gh api -H 'Accept: application/vnd.github.raw' \
-            'repos/rtxnik/ai-agents-infra/contents/scripts/update-all.sh?ref=stable')" &&
-            bash -c "$script" agents-update "$@"
-    }
 fi
 
 # -----------------------------------------------------------------------------
