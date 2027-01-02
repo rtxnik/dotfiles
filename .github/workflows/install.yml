@@ -1,0 +1,59 @@
+name: Install
+
+# The first install, for real, on the systems of the owner's machines. Not a required check: Arch is
+# a rolling release, and a break of its own would block every merge. Look at it before a merge.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arch:
+    name: First install (Arch Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base-devel
+    steps:
+      - name: What the owner has before setup
+        # Without the marker file the shell takes the container for a machine.
+        run: |
+          pacman -Syu --noconfirm --needed git zsh
+          useradd --create-home owner
+          echo 'owner ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/owner
+          rm -f /.dockerenv
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install and check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          chown -R owner .
+          sudo -u owner -H --preserve-env=CI,GITHUB_TOKEN scripts/ci/first-install.sh
+
+  macos:
+    name: First install (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: What the owner has before setup
+        run: brew install mise
+
+      - name: Install and check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: scripts/ci/first-install.sh
