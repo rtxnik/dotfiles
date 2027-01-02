@@ -15,6 +15,11 @@ if [[ ! -f /.dockerenv && -z "$REMOTE_CONTAINERS" && -z "$CODESPACES" &&
     fi
     gpgconf --launch gpg-agent
     gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1
+
+    # The agents' secrets on their OpenBao server: vault list, vault put NAME, vault delete NAME.
+    # `vault` is a Host in ~/.ssh/config that holds the server's address, kept out of this public repo.
+    # Here, and not with the aliases, because no container may have it.
+    vault() { ssh -t vault agents-vault-admin "$@"; }
 fi
 
 # -----------------------------------------------------------------------------
@@ -138,12 +143,6 @@ alias vf='v $(fp)'
 # macOS
 [[ "$OSTYPE" == darwin* ]] && alias brewup="brew update && brew upgrade && brew cleanup"
 
-# The agents' secrets on their OpenBao server: vault list, vault put NAME, vault delete NAME.
-# `vault` is a Host in ~/.ssh/config that holds the server's address, kept out of this public repo.
-if [[ "$OSTYPE" == darwin* ]]; then
-    vault() { ssh -t vault agents-vault-admin "$@"; }
-fi
-
 # -----------------------------------------------------------------------------
 # Completion
 # -----------------------------------------------------------------------------
@@ -175,4 +174,6 @@ if [[ -f /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; the
     source /opt/homebrew/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 elif [[ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
     source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+elif [[ -f /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
+    source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
 fi

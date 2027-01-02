@@ -105,3 +105,31 @@ EOF
   [[ "$output" == *"installing ws v9.9.10 (no working binary"* ]]
   [[ "$output" == *"ws 9.9.10 verified"* ]]
 }
+
+# A host with sudo and pacman, and neither apt-get nor brew, as Arch.
+arch_host() { # $1 = what the fake pacman does
+  fixture_installer
+  rm "$STUB/minisign"
+  for tool in curl awk sed head shasum mktemp rm sh mkdir chmod cp; do
+    ln -s "$(command -v "$tool")" "$STUB/$tool"
+  done
+  printf '#!/bin/sh\nexec "$@"\n' > "$STUB/sudo"
+  printf '#!/bin/sh\necho "pacman $*"\n%s\n' "$1" > "$STUB/pacman"
+  chmod +x "$STUB/sudo" "$STUB/pacman"
+}
+
+@test "no minisign on Arch: installs it with pacman, then ws" {
+  arch_host "cp '$STUB/sudo' '$STUB/minisign'"
+  run env HOME="$H" PATH="${STUB}" WS_API_URL="file://${API}" WS_RAW_BASE="file://${RAW}" sh "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"pacman -S --needed --noconfirm minisign"* ]]
+  [[ "$output" == *"ws 9.9.10 verified"* ]]
+}
+
+@test "pacman cannot install minisign: stops and names the system upgrade" {
+  arch_host "exit 1"
+  run env HOME="$H" PATH="${STUB}" WS_API_URL="file://${API}" WS_RAW_BASE="file://${RAW}" sh "$SCRIPT"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"sudo pacman -Syu"* ]]
+  [ ! -e "$H/.local/bin/ws" ]
+}
