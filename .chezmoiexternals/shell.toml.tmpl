@@ -1,7 +1,7 @@
 [".zsh/pure"]
 type = "git-repo"
 url = "https://github.com/sindresorhus/pure.git"
-{{ if eq .chezmoi.os "darwin" }}
+{{ if or (eq .host "macos") (eq .host "linux-other") }}
 [".config/alacritty/themes"]
 type = "git-repo"
 url = "https://github.com/alacritty/alacritty-theme.git"

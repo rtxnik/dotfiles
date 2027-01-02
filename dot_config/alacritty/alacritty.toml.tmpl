@@ -5,7 +5,8 @@ import = ["~/.config/alacritty/themes/themes/gruvbox_dark.toml"]
 TERM = "xterm-256color"
 
 [font]
-size = 28
+{{- /* Alacritty draws a point as 1 pixel on macOS and as 96/72 on Linux, so 21 there looks like 28. */}}
+size = {{ if eq .host "macos" }}28{{ else }}21{{ end }}
 
 [font.normal]
 family = "UbuntuMono Nerd Font"
