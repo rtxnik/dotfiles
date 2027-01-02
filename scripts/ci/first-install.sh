@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The first install on a clean machine, for the Install workflow: runs `setup` from this checkout as
 # the owner would, then checks that a second apply changes nothing and that the shell and the tools
-# work. It installs into HOME, so it refuses to run outside CI.
+# work. It installs into HOME, so it refuses to run outside GitHub Actions.
 set -euo pipefail
-[[ -n ${CI:-} ]] || { echo "only for CI: this installs into HOME" >&2; exit 2; }
+[[ -n ${GITHUB_ACTIONS:-} ]] || { echo "only for GitHub Actions: this installs into HOME" >&2; exit 2; }
 
 fail() { printf '::error::%s\n' "$*"; exit 1; }
 # A new login shell, without what the runner's environment adds. fzf's setup puts back zsh's line
@@ -36,13 +36,19 @@ export PATH="$HOME/.local/bin:$PATH"
 changes=$(chezmoi apply --verbose --exclude scripts)
 [[ -z $changes ]] || fail "a second apply still changes files: $changes"
 chezmoi apply
+chezmoi verify --exclude scripts || fail "the scripts of a second apply change files"
 
-errors=$(login_zsh true 2>&1 >/dev/null) || fail "zsh does not start: $errors"
-[[ -z $errors ]] || fail "zsh starts with errors: $errors"
+output=$(login_zsh true 2>&1) || fail "zsh does not start: $output"
+[[ -z $output ]] || fail "zsh starts with errors: $output"
 for tool in ws nvim rg lsd bat fzf fd node usage chezmoi; do
     version=$(login_zsh "$tool --version" 2>&1) || fail "$tool does not run: $version"
     printf '%s: %s\n' "$tool" "${version%%$'\n'*}"
 done
 [[ $(login_zsh 'whence -w vault') == 'vault: function' ]] || fail "vault is not defined"
 [[ -f $HOME/.config/alacritty/themes/themes/gruvbox_dark.toml ]] || fail "no Alacritty theme"
+echo "::group::nvim installs its plugins"
+login_zsh 'nvim --headless "+Lazy! install" +qa' || fail "nvim cannot install its plugins"
+echo "::endgroup::"
+output=$(login_zsh 'nvim --headless +qa' 2>&1) || fail "nvim does not start: $output"
+[[ -z $output ]] || fail "nvim starts with errors: $output"
 echo "The first install works."

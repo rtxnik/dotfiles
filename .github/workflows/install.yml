@@ -38,7 +38,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           chown -R owner .
-          sudo -u owner -H --preserve-env=CI,GITHUB_TOKEN scripts/ci/first-install.sh
+          sudo -u owner -H --preserve-env=GITHUB_ACTIONS,GITHUB_TOKEN scripts/ci/first-install.sh
 
   macos:
     name: First install (macOS)
