@@ -72,9 +72,6 @@ if ! command -v minisign >/dev/null 2>&1; then
         sudo apt-get update && sudo apt-get install -y minisign
     elif command -v brew >/dev/null 2>&1; then
         brew install minisign
-    elif command -v pacman >/dev/null 2>&1; then
-        sudo pacman -S --needed --noconfirm minisign ||
-            die "pacman could not install minisign; if it did not find the package, run 'sudo pacman -Syu', then 'chezmoi apply' again"
     else
         die "minisign required for verified ws install but could not be installed"
     fi
