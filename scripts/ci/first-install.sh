@@ -6,10 +6,13 @@ set -euo pipefail
 [[ -n ${CI:-} ]] || { echo "only for CI: this installs into HOME" >&2; exit 2; }
 
 fail() { printf '::error::%s\n' "$*"; exit 1; }
-# A new login shell, without what the runner's environment adds.
+# A new login shell, without what the runner's environment adds. fzf's setup puts back zsh's line
+# editor, and without a terminal zsh refuses it: that complaint is dropped.
 login_zsh() {
-    env -i HOME="$HOME" USER="$USER" TERM=xterm-256color PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
-        zsh -lic "$1"
+    {
+        env -i HOME="$HOME" USER="$USER" TERM=xterm-256color PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin \
+            zsh -lic "$1" 2>&1 >&3 | sed "/can't change option: zle/d" >&2
+    } 3>&1
 }
 
 # `setup` clones the branch stable over SSH: serve it this checkout instead.
@@ -35,8 +38,6 @@ changes=$(chezmoi apply --verbose --exclude scripts)
 chezmoi apply
 
 errors=$(login_zsh true 2>&1 >/dev/null) || fail "zsh does not start: $errors"
-# fzf's setup puts back zsh's line editor, and without a terminal zsh refuses it.
-errors=$(grep -vF "can't change option: zle" <<< "$errors" || true)
 [[ -z $errors ]] || fail "zsh starts with errors: $errors"
 for tool in ws nvim rg lsd bat fzf fd node usage chezmoi; do
     version=$(login_zsh "$tool --version" 2>&1) || fail "$tool does not run: $version"

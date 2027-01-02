@@ -241,8 +241,12 @@ STUB
     run cz "$host" ignored
     [ "$status" -eq 0 ]
     grep -qxF "Library" <<<"$output"
-    grep -qxF ".gnupg" <<<"$output"
+    if [ "$host" != linux-other ]; then grep -qxF ".gnupg" <<<"$output"; fi
   done
+  # A Linux machine gets the folder for gpg-agent, without the Mac's settings.
+  run cz linux-other managed --include files,dirs --exclude externals
+  [ "$status" -eq 0 ]
+  [ "$(grep -F .gnupg <<<"$output")" = .gnupg ]
   run cz macos ignored
   [ "$status" -eq 0 ]
   ! grep -qxF "Library" <<<"$output"
