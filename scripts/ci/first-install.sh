@@ -35,6 +35,8 @@ changes=$(chezmoi apply --verbose --exclude scripts)
 chezmoi apply
 
 errors=$(login_zsh true 2>&1 >/dev/null) || fail "zsh does not start: $errors"
+# fzf's setup puts back zsh's line editor, and without a terminal zsh refuses it.
+errors=$(grep -vF "can't change option: zle" <<< "$errors" || true)
 [[ -z $errors ]] || fail "zsh starts with errors: $errors"
 for tool in ws nvim rg lsd bat fzf fd node usage chezmoi; do
     version=$(login_zsh "$tool --version" 2>&1) || fail "$tool does not run: $version"

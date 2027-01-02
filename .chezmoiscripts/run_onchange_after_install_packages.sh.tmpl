@@ -8,5 +8,9 @@ if ! command -v mise >/dev/null; then
     echo "mise is required to install the configured tools. Install it and run chezmoi apply again." >&2
     exit 1
 fi
+# Node does not start without libatomic, which Arch packages apart from its base system.
+if command -v pacman >/dev/null && ! pacman -Qq libatomic >/dev/null 2>&1; then
+    sudo pacman -S --needed --noconfirm libatomic
+fi
 mise trust "$HOME/.config/mise/config.toml"
 mise install --yes
