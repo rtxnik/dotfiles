@@ -18,9 +18,11 @@ The owner's dotfiles, managed with chezmoi: shell, editors and the DevPod worksp
 - Instructions and tracker: reply to the owner in Russian, write everything in the repository in
   English. Tracker: GitHub Issues, see [tracker](docs/agents/issue-tracker.md).
 - Start, delivery and cleanup: the task flow of the base layer (your user-level instructions and
-  the skill `orca-worktree`). This repository changes nothing in it.
+  the skill `orca-worktree`). This repository adds one step to it, the wait for `Install` below.
 - Checks: run `scripts/check.sh` and the gates before each commit. The `gates` CI workflow is the
   required check and must pass on the PR head.
+  `Install` (a real first install on Arch Linux and macOS) is not required: GitHub merges without it,
+  so wait for it and read a failure before you turn on auto-merge.
 - Domain: `GLOSSARY.md` and `docs/adr/`, created by `domain-modeling` only when a term or decision is settled.
 - Evidence: in the PR description — what was checked, with commands and results.
 

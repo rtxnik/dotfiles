@@ -37,7 +37,9 @@ if [ "$1" = install ]; then
     [ -f "$HOME/ready" ]
 fi
 STUB
-    chmod +x "$BATS_TEST_TMPDIR/bin/mise"
+    # On Arch the script asks pacman for libatomic: here it is installed already.
+    printf '#!/bin/sh\n[ "$1" = -Qq ]\n' > "$BATS_TEST_TMPDIR/bin/pacman"
+    chmod +x "$BATS_TEST_TMPDIR/bin/mise" "$BATS_TEST_TMPDIR/bin/pacman"
     local args=(--source "$src" --destination "$HOME" --config "$BATS_TEST_TMPDIR/config.yaml"
         --persistent-state "$BATS_TEST_TMPDIR/state" --no-tty apply)
     run chezmoi "${args[@]}"

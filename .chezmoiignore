@@ -48,9 +48,15 @@ scripts/release.sh
 # --------------------------------------------------------------------------
 # macOS-only host plumbing
 # --------------------------------------------------------------------------
-# LaunchAgents and PC/SC scdaemon sharing apply only to the Mac host.
+# LaunchAgents and PC/SC scdaemon sharing apply only to the Mac host. A Linux
+# machine still gets the folder ~/.gnupg: zsh starts gpg-agent there too, and
+# on a new machine that fails until the folder exists.
 Library
+{{-   if eq .host "linux-other" }}
+.gnupg/scdaemon.conf
+{{-   else }}
 .gnupg
+{{-   end }}
 {{- end }}
 
 {{- if eq .host "devpod" }}
